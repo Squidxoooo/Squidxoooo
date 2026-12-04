@@ -18,6 +18,7 @@
   let motion = document.documentElement.dataset.motion === 'on';
   let dragging = null, raf = 0, lastTime = null, visible = true, clock = 0;
   const turnSeconds = 32;
+  let assembling = false;
   let entered=0,transition=null;
   const lens={x:0,y:0,tx:0,ty:0,strength:0,active:false};
   const probe=document.createElement('canvas');
@@ -58,7 +59,7 @@
       const lat = Math.asin(north*Math.cos(tilt) + nz*Math.sin(tilt));
       const lon = Math.atan2(east,nz*Math.cos(tilt) - north*Math.sin(tilt));
       const light = Math.max(0, -.59*nx + .57*ny + .55*nz);
-      cells.push({x:cx+x,y:cy+y,lon,lat,light,grain:hash(x,y),edge:r2>.97});
+      cells.push({x:cx+x,y:cy+y,lon,lat,light,grain:hash(x,y),edge:r2>.97,entry:(nx+ny*.32+1.09)/2.18});
     }
   }
   function updatePalette() {
@@ -109,11 +110,20 @@
     context.drawImage(atlas,glyphIds[char]*sw,row*sh,sw,sh,x-2.15,y-3.1,4.3,6.2);
   }
   function earth(withOrbit=true){
+    // A diagonal band of loose glyphs settles onto the leading meridian.
+    const arrival=assembling ? clamp(performance.now()/1300) : 1;
+    if(arrival>=1)assembling=false;
+    const forming=arrival<1;
+    const front=arrival*1.52;
     if(withOrbit)orbit(false);
     // The far arc disappears behind the unlit side of the sphere.
     context.fillStyle=document.documentElement.dataset.theme==='day'?'#e4eae0':'#111b1b';
+    context.globalAlpha=forming?smooth(arrival):1;
     context.beginPath();context.arc(cx,cy,radius,0,tau);context.fill();
+    context.globalAlpha=1;
     for (const p of cells){
+      const settle=forming?clamp((front-p.entry-p.grain*.16)/.31):1;
+      if(settle===0)continue;
       const lon = p.lon+angle;
       const u = ((Math.floor((lon/tau+.5)*mapWidth)%mapWidth)+mapWidth)%mapWidth;
       const v = Math.min(mapHeight-1,Math.max(0,Math.floor((.5-p.lat/Math.PI)*mapHeight)));
@@ -134,7 +144,13 @@
         else {char=seaChars[Math.min(7,Math.floor(grain*3.6+level*.37))];row=level;}
       }
       if (p.edge && p.light>.18){row=land?13:5;char='+';}
-      drawGlyph(p.x,p.y,char,row);
+      if(settle<1){
+        const drift=1-smooth(settle);
+        context.globalAlpha=.18+.82*settle;
+        drawGlyph(p.x+drift*(19+24*p.grain),p.y-drift*(8+16*p.grain),
+          settle<.45?':':char,settle<.22?13:row);
+        context.globalAlpha=1;
+      }else drawGlyph(p.x,p.y,char,row);
     }
     if(withOrbit){
       orbit(true);
@@ -382,7 +398,7 @@
   function setMode(next){
     next||='earth';if(next===mode)return;
     const previous=map&&motion?snapshot():null;
-    transition=null;mode=next;entered=clock;label();
+    assembling=false;transition=null;mode=next;entered=clock;label();
     if(mode==='earth'){lens.strength=0;lens.active=false;}
     if(previous){
       const from=sampleScene(previous);
@@ -402,7 +418,7 @@
   frame.addEventListener('pointerdown',e=>{
     trackPointer(e);
     if(mode!=='earth'||e.button!==0)return;
-    dragging={id:e.pointerId,x:e.clientX,start:angle};frame.setPointerCapture(e.pointerId);
+    assembling=false;dragging={id:e.pointerId,x:e.clientX,start:angle};frame.setPointerCapture(e.pointerId);
   });
   frame.addEventListener('pointermove',e=>{
     trackPointer(e);
@@ -413,7 +429,7 @@
   frame.addEventListener('pointerup',release);frame.addEventListener('pointercancel',release);
   frame.addEventListener('keydown',e=>{
     if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;
-    e.preventDefault();angle+=(e.key==='ArrowLeft'?-1:1)*.16;paint();
+    e.preventDefault();assembling=false;angle+=(e.key==='ArrowLeft'?-1:1)*.16;paint();
   });
   document.addEventListener('visibilitychange',()=>{lastTime=null;wake();});
   new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;wake();}).observe(frame);
@@ -421,7 +437,7 @@
   document.addEventListener('portfolio-card',e=>setMode(e.detail));
   document.addEventListener('portfolio-settings',()=>{
     motion=document.documentElement.dataset.motion==='on';transition=null;
-    if(!motion){lens.strength=0;lens.active=false;}
+    if(!motion){assembling=false;lens.strength=0;lens.active=false;}
     updatePalette();buildAtlas();label();paint();wake();
   });
   updatePalette();buildAtlas();label();
@@ -429,6 +445,7 @@
   image.onload=()=>{
     const m=document.createElement('canvas');m.width=mapWidth=image.width;m.height=mapHeight=image.height;
     const c=m.getContext('2d');c.drawImage(image,0,0);map=c.getImageData(0,0,mapWidth,mapHeight).data;
+    assembling=motion&&mode==='earth'&&document.documentElement.dataset.arrival==='on'&&performance.now()<850;
     resize();frame.classList.add('ready');wake();
   };
   image.src='./assets/land.png';

@@ -1,125 +1,216 @@
 (() => {
-  const details=document.getElementById('visits');
-  const summary=document.getElementById('visit-summary');
-  const list=document.getElementById('visit-list');
-  const note=document.getElementById('visit-note');
-  const share=document.getElementById('share-city');
-  const hide=document.getElementById('hide-city');
-  const network=document.getElementById('network-city');
-  const load=key=>{try{return sessionStorage.getItem('visits.'+key);}catch{return null;}};
-  const save=(key,value)=>{try{sessionStorage.setItem('visits.'+key,value);}catch{}};
-  const session=load('session') || crypto.randomUUID();
-  save('session',session);
-  let selection=load('place') || 'auto',lastAttempt=0,pending=false,again=false,busy=false;
-  let locationMessage='',estimate=null,resolvingNetwork=false;
-  try{
-    if(localStorage.getItem('visits.hide')==='yes')selection='hidden';
-    const cached=JSON.parse(load('estimate')||'null');
-    if(cached&&cached.nextAttempt>Date.now())estimate=cached;
-  }catch{}
-  async function locateNetwork(){
-    if(selection!=='auto'||resolvingNetwork||(estimate&&estimate.nextAttempt>Date.now()))return;
-    resolvingNetwork=true;
-    // The provider sees the browser's connection, instead of the hosting proxy.
-    // Keep only a coarse locality, never the address returned by the API.
-    let place=null;
-    try{
-      const res=await fetch('https://api.db-ip.com/v2/free/self',{
-        credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(5500)
+  const byId = id => document.getElementById(id);
+  const panel = byId('visits'), summary = byId('visit-summary'), list = byId('visit-list');
+  const own = byId('my-place'), note = byId('visit-note'), empty = byId('no-visits');
+  const device = byId('share-city'), edit = byId('edit-city'), hide = byId('hide-city'), network = byId('network-city');
+  const form = byId('city-form'), cityName = byId('city-name'), countryCode = byId('city-country');
+
+  function load(key) { try { return sessionStorage.getItem('visits.' + key); } catch { return null; } }
+  function save(key, value) { try { sessionStorage.setItem('visits.' + key, value); } catch {} }
+  function readObject(key) { try { return JSON.parse(load(key)); } catch { return null; } }
+  const session = load('session') || crypto.randomUUID();
+  save('session', session);
+  let selection = load('place') || 'auto', chosen = readObject('chosen');
+  let estimate = readObject('estimate'), lookup = false, locating = false;
+  let generation = 0, preference = 0, lastPost = 0, posting = false, queued = false;
+  if (selection === 'chosen' && !chosen) selection = 'auto';
+  try { if (localStorage.getItem('visits.hide') === 'yes') selection = 'hidden'; } catch {}
+  const labels = {city:'IP estimate', country:'country estimate', network:'IP estimate', nearby:'near your device', chosen:'set by you'};
+  const cityPattern = /^\p{L}[\p{L}\p{M} .’'()-]*$/u;
+
+  function message(text) {
+    note.textContent = text;
+    note.hidden = !text;
+  }
+  function choose(value) {
+    selection = value;
+    save('place', value);
+    preference++;
+    try {
+      if (value === 'hidden') localStorage.setItem('visits.hide', 'yes');
+      else localStorage.removeItem('visits.hide');
+      if (/^\d+$/.test(value)) localStorage.setItem('visits.useDevice', 'yes');
+      else localStorage.removeItem('visits.useDevice');
+    } catch {}
+    message('');
+    refresh(true);
+  }
+  async function locateNetwork() {
+    if (selection !== 'auto' || lookup || estimate?.nextAttempt > Date.now()) return;
+    lookup = true;
+    const version = preference;
+    let place = null;
+    try {
+      const res = await fetch('https://api.db-ip.com/v2/free/self', {
+        credentials:'omit', referrerPolicy:'no-referrer', signal:AbortSignal.timeout(5500)
       });
-      if(!res.ok)throw new Error('Lookup unavailable');
-      const {city,countryCode}=await res.json();
-      if(typeof city==='string'&&city.trim()&&/^[A-Z]{2}$/.test(countryCode)){
-        place={city:city.trim().slice(0,85),country:countryCode};
+      if (!res.ok) throw new Error();
+      const {city, countryCode} = await res.json();
+      if (typeof city === 'string' && city.trim() && /^[A-Z]{2}$/.test(countryCode)) {
+        place = {city:city.trim().slice(0,85), country:countryCode};
       }
-    }catch{/* The count and optional browser location work when the provider is unavailable. */}
-    finally{
-      resolvingNetwork=false;
-      if(selection==='auto'){
-        estimate={place,nextAttempt:Date.now()+(place?3600000:900000)};
-        save('estimate',JSON.stringify(estimate));
-        if(place)refresh(true);
+    } catch { /* A visit still counts if the public lookup is unavailable. */ }
+    finally {
+      lookup = false;
+      if (selection === 'auto' && preference === version) {
+        estimate = {place, nextAttempt:Date.now() + (place ? 3600000 : 900000)};
+        save('estimate', JSON.stringify(estimate));
+        if (place) refresh(true);
       }
     }
   }
-  function age(seconds){
-    const minutes=Math.max(0,Math.floor(seconds/60));
-    if(!minutes)return 'just now';
-    return minutes<60?minutes+'m ago':Math.floor(minutes/60)+'h ago';
+  function age(seconds) {
+    const minutes = Math.max(0, Math.floor(seconds / 60));
+    if (!minutes) return 'just now';
+    return minutes < 60 ? minutes + 'm ago' : Math.floor(minutes / 60) + 'h ago';
   }
-  function render(data){
-    summary.textContent=data.active+' here';
-    details.dataset.live=String(data.active>0);
+  function render(data) {
+    summary.textContent = data.active + ' here';
+    panel.dataset.live = String(data.active > 0);
+    own.textContent = data.ownPlace ? data.ownPlace + ' · ' + labels[data.mine] :
+      data.mine === 'hidden' ? 'Location hidden' : 'City unavailable';
     list.replaceChildren();
-    for(const item of data.recent){
-      const row=document.createElement('li'),name=document.createElement('span'),time=document.createElement('time');
-      name.textContent=(item.source==='nearby'?'Near ':'')+item.place;
-      time.dateTime=new Date(item.arrived*1000).toISOString();time.textContent=age(data.now-item.arrived);
-      row.append(name,time);list.append(row);
+    for (const item of data.recent.filter(row => !row.is_mine).slice(0,5)) {
+      const row = document.createElement('li'), name = document.createElement('span'), time = document.createElement('time');
+      name.textContent = (item.source === 'nearby' ? 'Near ' : '') + item.place;
+      time.dateTime = new Date(item.last_seen * 1000).toISOString();
+      time.textContent = age(data.now - item.last_seen);
+      row.append(name, time); list.append(row);
     }
-    note.textContent=locationMessage || (data.recent.length?'':'No cities available for recent visits yet.');
-    note.hidden=!note.textContent;
-    share.hidden=!navigator.geolocation || data.mine==='nearby' || data.mine==='city';
-    hide.hidden=selection==='hidden';
-    network.hidden=selection!=='hidden';
-    if(data.mine==='unknown'||data.mine==='country')locateNetwork();
+    empty.hidden = list.children.length > 0;
+    edit.hidden = false;
+    device.hidden = !navigator.geolocation;
+    hide.hidden = selection === 'hidden';
+    network.hidden = selection === 'auto';
+    if (data.mine === 'unknown' || data.mine === 'country') locateNetwork();
   }
-  async function refresh(force=false){
-    if(document.hidden)return;
-    if(pending){again||=force;return;}
-    if(!force && Date.now()-lastAttempt<15000)return;
-    pending=true;lastAttempt=Date.now();
-    try{
-      const payload={session};
-      if(selection==='hidden')payload.hide=true;
-      else if(/^\d+$/.test(selection))payload.city=Number(selection);
-      else if(estimate?.place&&estimate.nextAttempt>Date.now())payload.network=estimate.place;
-      const response=await fetch('./api/visits',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout(9500)});
-      if(!response.ok)throw new Error('Visit service unavailable');
-      render(await response.json());
-    }catch{
-      summary.textContent='Recent visits';details.dataset.live='false';list.replaceChildren();
-      note.hidden=false;note.textContent='Visitor activity is temporarily unavailable.';share.hidden=hide.hidden=network.hidden=true;
-    }finally{
-      pending=false;if(again){again=false;refresh(true);}
+  async function refresh(force = false) {
+    if (document.hidden) return;
+    if (posting) { queued ||= force; return; }
+    if (!force && Date.now() - lastPost < 15000) return;
+    posting = true;
+    lastPost = Date.now();
+    const version = preference;
+    try {
+      const payload = {session};
+      if (selection === 'hidden') payload.hide = true;
+      else if (selection === 'chosen') payload.chosen = chosen;
+      else if (/^\d+$/.test(selection)) payload.city = Number(selection);
+      else if (estimate?.place && estimate.nextAttempt > Date.now()) payload.network = estimate.place;
+      const response = await fetch('./api/visits', {method:'POST', cache:'no-store',
+        headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload), signal:AbortSignal.timeout(9500)});
+      if (!response.ok) throw new Error();
+      const data = await response.json();
+      if (version === preference) render(data);
+    } catch {
+      if (version === preference) {
+        summary.textContent = 'Recent visits';
+        panel.dataset.live = 'false';
+        own.textContent = 'Visitor service unavailable. Retrying…';
+        list.replaceChildren();
+        empty.hidden = true;
+      }
+    } finally {
+      posting = false;
+      if (queued) { queued = false; refresh(true); }
     }
   }
-  const rad=Math.PI/180;
-  function nearestCity(cities,lat,lon){
-    let index=-1,minimum=Infinity;
-    cities.forEach(([, ,y,x],i)=>{
-      const d=Math.sin((lat-y)*rad/2)**2+Math.cos(lat*rad)*Math.cos(y*rad)*Math.sin((lon-x)*rad/2)**2;
-      if(d<minimum){minimum=d;index=i;}
+
+  // Coordinates are used in this tab to find a nearby town and are never posted.
+  function nearestCity(cities, lat, lon) {
+    const rad = Math.PI / 180;
+    let index = -1, minimum = Infinity;
+    cities.forEach(([, ,y,x], i) => {
+      const d = Math.sin((lat-y)*rad/2)**2 + Math.cos(lat*rad)*Math.cos(y*rad)*Math.sin((lon-x)*rad/2)**2;
+      if (d < minimum) { minimum = d; index = i; }
     });
-    return 12742*Math.asin(Math.sqrt(minimum))<=75?index:-1;
+    return 12742*Math.asin(Math.sqrt(minimum)) <= 25 ? index : -1;
   }
-  share.onclick=async()=>{
-    if(busy)return;
-    busy=true;share.disabled=true;
-    note.hidden=false;note.textContent='Only the nearest city name is shared.';
-    try{
-      const pos=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:false,timeout:12000,maximumAge:300000}));
-      const response=await fetch('./assets/cities.json');if(!response.ok)throw new Error();
-      const index=nearestCity(await response.json(),pos.coords.latitude,pos.coords.longitude);
-      if(index===-1)locationMessage='No listed city is within 75 km.';
-      else{selection=String(index);save('place',selection);try{localStorage.removeItem('visits.hide');}catch{}locationMessage='';}
-    }catch{locationMessage='City sharing is unavailable. You can still browse.';}
-    finally{busy=false;share.disabled=false;refresh(true);}
+  function stopLocationRequest() {
+    generation++;
+    locating = false;
+    device.disabled = false;
+  }
+  function setForm(open) {
+    form.hidden = !open;
+    edit.setAttribute('aria-expanded', String(open));
+    cityName.setCustomValidity('');
+    if (open) {
+      cityName.value = chosen?.city ?? '';
+      countryCode.value = chosen?.country ?? estimate?.place?.country ?? '';
+      cityName.focus();
+    }
+  }
+  async function useDevice() {
+    if (locating) return;
+    locating = true;
+    device.disabled = true;
+    const id = ++generation;
+    setForm(false);
+    message('Finding a nearby city on your device…');
+    try {
+      const pos = await new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject,
+        {enableHighAccuracy:true, timeout:15000, maximumAge:60000}));
+      if (id !== generation) return;
+      if (pos.coords.accuracy > 15000) {
+        message('Your device returned a broad area. Use Set city to choose your town.');
+        return;
+      }
+      const res = await fetch('./assets/cities.json', {signal:AbortSignal.timeout(8000)});
+      if (!res.ok) throw new Error();
+      const index = nearestCity(await res.json(), pos.coords.latitude, pos.coords.longitude);
+      if (id !== generation) return;
+      if (index < 0) message('No listed city is close to your device. Use Set city to enter yours.');
+      else choose(String(index));
+    } catch (error) {
+      if (id !== generation) return;
+      if (error?.code === 1) message('Location access was blocked. Allow location in your browser, or use Set city.');
+      else if (error?.code === 3) message('Your device timed out. Try again or use Set city.');
+      else message('Your device location is unavailable. Use Set city to enter yours.');
+    } finally {
+      if (id === generation) { locating = false; device.disabled = false; }
+    }
+  }
+  device.onclick = useDevice;
+  async function restoreDeviceChoice() {
+    // Recheck a previously shared device location on a new visit without prompting.
+    if (selection !== 'auto' || !navigator.geolocation || !navigator.permissions) return;
+    const version = generation;
+    try {
+      if (localStorage.getItem('visits.useDevice') !== 'yes') return;
+      const permission = await navigator.permissions.query({name:'geolocation'});
+      if (permission.state === 'granted' && version === generation && selection === 'auto') useDevice();
+    } catch { /* Permission queries can be unavailable in an embedded browser. */ }
+  }
+  edit.onclick = () => { stopLocationRequest(); message(''); setForm(form.hidden); };
+  byId('cancel-city').onclick = () => { setForm(false); edit.focus(); };
+  cityName.oninput = () => cityName.setCustomValidity('');
+  form.onsubmit = event => {
+    event.preventDefault();
+    const city = cityName.value.trim().normalize('NFC'), country = countryCode.value.trim().toUpperCase();
+    if (!cityPattern.test(city) || city.length > 70) {
+      cityName.setCustomValidity('Enter a city or town name.'); cityName.reportValidity(); return;
+    }
+    if (!/^[A-Z]{2}$/.test(country)) { countryCode.reportValidity(); return; }
+    chosen = {city, country}; save('chosen', JSON.stringify(chosen));
+    setForm(false); choose('chosen'); edit.focus();
   };
-  hide.onclick=()=>{
-    selection='hidden';save('place',selection);estimate=null;save('estimate','null');
-    try{localStorage.setItem('visits.hide','yes');}catch{}
-    locationMessage='Your location is hidden.';refresh(true);
+  hide.onclick = () => {
+    stopLocationRequest(); setForm(false);
+    chosen = null; save('chosen', 'null');
+    estimate = null; save('estimate', 'null');
+    choose('hidden');
   };
-  network.onclick=()=>{
-    selection='auto';save('place',selection);
-    try{localStorage.removeItem('visits.hide');}catch{}
-    locationMessage='';refresh(true);
-  };
-  details.addEventListener('toggle',()=>{if(details.open)refresh();});
-  document.addEventListener('pointerdown',e=>{if(!details.contains(e.target))details.open=false;});
-  details.addEventListener('keydown',e=>{if(e.key==='Escape'){details.open=false;details.querySelector('summary').focus();}});
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
-  window.addEventListener('pageshow',()=>refresh());
-  setInterval(refresh,50000);refresh();
+  network.onclick = () => { stopLocationRequest(); setForm(false); choose('auto'); };
+  panel.addEventListener('toggle', () => { if (panel.open) refresh(); });
+  document.addEventListener('pointerdown', e => { if (!panel.contains(e.target)) panel.open = false; });
+  panel.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+      if (!form.hidden) { setForm(false); edit.focus(); }
+      else { panel.open = false; panel.querySelector('summary').focus(); }
+    }
+  });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+  window.addEventListener('pageshow', () => refresh());
+  setInterval(refresh, 50000); refresh(); restoreDeviceChoice();
 })();

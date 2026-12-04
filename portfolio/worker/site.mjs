@@ -23,7 +23,7 @@ async function presence(request,env,cities){
   const now=Math.floor(Date.now()/1000);
   const query=sql=>env.DB.prepare(sql);
   const batch=[];
-  let mine=null;
+  let mine=null,session=null;
   if(method==='POST'){
     const origin=request.headers.get('origin');
     if(origin&&origin!==new URL(request.url).origin)return json({error:'Origin mismatch'},403);
@@ -32,6 +32,7 @@ async function presence(request,env,cities){
     if(body.length>256)return json({error:'Request is too long'},413);
     let input;try{input=JSON.parse(body);}catch{return json({error:'Invalid JSON'},400);}
     if(!input||typeof input.session!=='string'||!uuid.test(input.session))return json({error:'Invalid session'},400);
+    session=input.session;
     mine=networkLocation(request);
     if((mine.source==='unknown'||mine.source==='country')&&input.network){
       const {city,country}=input.network;
@@ -43,6 +44,11 @@ async function presence(request,env,cities){
       const [name,country]=cities[input.city];
       mine={place:name+', '+country,source:'nearby'};
     }
+    if(input.chosen!==undefined){
+      const {city,country}=input.chosen??{};
+      if(typeof city!=='string'||city.length>70||!/^\p{L}[\p{L}\p{M} .’'()-]*$/u.test(city)||typeof country!=='string'||!/^[A-Z]{2}$/.test(country))return json({error:'Invalid city or country code'},400);
+      mine={place:city.trim()+', '+country,source:'chosen'};
+    }
     if(input.hide===true)mine={place:null,source:'hidden'};
     batch.push(query('DELETE FROM visits WHERE last_seen < ?').bind(now-KEEP_SECONDS));
     batch.push(query(`INSERT INTO visits (session, place, source, arrived, last_seen) VALUES (?, ?, ?, ?, ?)
@@ -52,9 +58,9 @@ async function presence(request,env,cities){
       WHERE excluded.last_seen >= visits.last_seen`).bind(input.session,mine.place,mine.source,now,now));
   }
   batch.push(query('SELECT COUNT(*) AS active FROM visits WHERE last_seen >= ?').bind(now-ACTIVE_SECONDS));
-  batch.push(query('SELECT place, source, arrived FROM visits WHERE last_seen >= ? AND place IS NOT NULL ORDER BY arrived DESC LIMIT 5').bind(now-KEEP_SECONDS));
+  batch.push(query('SELECT place, source, arrived, last_seen, session = ? AS is_mine FROM visits WHERE last_seen >= ? AND place IS NOT NULL ORDER BY last_seen DESC, arrived DESC LIMIT 6').bind(session,now-KEEP_SECONDS));
   const result=await env.DB.batch(batch);
-  return json({active:result.at(-2).results[0].active,recent:result.at(-1).results,mine:mine?.source??null,now});
+  return json({active:result.at(-2).results[0].active,recent:result.at(-1).results,mine:mine?.source??null,ownPlace:mine?.place??null,now});
 }
 
 // Decode only the base64 blocks touched by the browser's byte-range request.

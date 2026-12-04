@@ -5,6 +5,7 @@
   // The points form a small, loose star cluster above the wordmark.
   const bright=[[.06,.46],[.14,.63],[.23,.44],[.33,.50],[.45,.31],[.55,.39],[.68,.17],[.79,.23]];
   const stars=[],dust=[];
+  const arriving=document.documentElement.dataset.arrival==='on';
   let seed=17431,frame=0,last=0,time=0,lastBurst=-5,lastFall=0,width=0,height=0,mouse=null;
   const random=()=>((seed=(seed*1664525+1013904223)>>>0)/4294967296);
   for(let i=0;i<124;i++){
@@ -36,8 +37,10 @@
       s.offsetY=moving()?(s.offsetY||0)*.81+dy*scatter*.19:0;
       const x=homeX+s.offsetX,y=homeY+s.offsetY;
       const pulse=.56+.24*Math.sin(s.phase+time*s.rate);
-      ctx.globalAlpha=Math.min(1,pulse+near*.6);
-      const size=s.size*(1+near*.65);
+      // Larger stars light up in sequence along the diagonal on first arrival.
+      const beat=arriving&&moving()?Math.max(0,1-Math.abs(time-.20-s.x*.80)/.30):0;
+      ctx.globalAlpha=Math.min(1,pulse+near*.6+beat*.32);
+      const size=s.size*(1+near*.65+beat*.48);
       if(s.size>=2)glow(x,y,size);
       ctx.fillStyle=s.size>=2?gold:accent;
       ctx.fillRect(x-size/2,y-size/2,size,size);
