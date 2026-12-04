@@ -6,15 +6,20 @@ const commonHeaders={'Cache-Control':'no-store','X-Content-Type-Options':'nosnif
 function json(data,status=200){
   return Response.json(data,{status,headers:commonHeaders});
 }
+function validCountry(value){
+  return typeof value==='string' && /^[A-Z]{2}$/.test(value) && !['XX','T1'].includes(value);
+}
+function countryName(code){
+  return new Intl.DisplayNames(['en'],{type:'region'}).of(code)||code;
+}
 function networkLocation(request){
   const geo=request.cf??{};
   const city=typeof geo.city==='string'?geo.city.trim().slice(0,85):'';
-  const country=/^[A-Z]{2}$/.test(geo.country)&&!['XX','T1'].includes(geo.country)?geo.country:'';
+  const region=typeof geo.region==='string'?geo.region.trim().slice(0,85):'';
+  const country=validCountry(geo.country)?geo.country:'';
   if(city)return {place:country?city+', '+country:city,source:'city'};
-  if(country){
-    const region=new Intl.DisplayNames(['en'],{type:'region'});
-    return {place:region.of(country)||country,source:'country'};
-  }
+  if(region)return {place:country?region+', '+country:region,source:'region'};
+  if(country)return {place:countryName(country),source:'country'};
   return {place:null,source:'unknown'};
 }
 async function presence(request,env,cities){
@@ -34,10 +39,16 @@ async function presence(request,env,cities){
     if(!input||typeof input.session!=='string'||!uuid.test(input.session))return json({error:'Invalid session'},400);
     session=input.session;
     mine=networkLocation(request);
-    if((mine.source==='unknown'||mine.source==='country')&&input.network){
-      const {city,country}=input.network;
-      if(typeof city!=='string'||!city.trim()||city.length>85||/[\u0000-\u001f<>]/u.test(city)||typeof country!=='string'||!/^[A-Z]{2}$/.test(country))return json({error:'Invalid network estimate'},400);
-      mine={place:city.trim()+', '+country,source:'network'};
+    if(mine.source!=='city'&&input.network){
+      const {city,region,country}=input.network;
+      const invalid=value=>value!==undefined&&(typeof value!=='string'||!value.trim()||value.length>85||/[\u0000-\u001f<>]/u.test(value));
+      if(!validCountry(country)||invalid(city)||invalid(region))return json({error:'Invalid network estimate'},400);
+      const hostCountry=request.cf?.country;
+      if(!validCountry(hostCountry)||hostCountry===country){
+        if(city)mine={place:city.trim()+', '+country,source:'network'};
+        else if(region&&mine.source!=='region')mine={place:region.trim()+', '+country,source:'region'};
+        else if(mine.source==='unknown')mine={place:countryName(country),source:'country'};
+      }
     }
     if(input.city!==undefined){
       if(!Number.isInteger(input.city)||input.city<0||input.city>=cities.length)return json({error:'Unknown city'},400);

@@ -11,11 +11,11 @@
   const session = load('session') || crypto.randomUUID();
   save('session', session);
   let selection = load('place') || 'auto', chosen = readObject('chosen');
-  let estimate = readObject('estimate'), lookup = false, locating = false;
+  let estimate = readObject('estimate'), lookup = false, locating = false, lastVisit = null;
   let generation = 0, preference = 0, lastPost = 0, posting = false, queued = false;
   if (selection === 'chosen' && !chosen) selection = 'auto';
   try { if (localStorage.getItem('visits.hide') === 'yes') selection = 'hidden'; } catch {}
-  const labels = {city:'IP estimate', country:'country estimate', network:'IP estimate', nearby:'near your device', chosen:'set by you'};
+  const labels = {city:'IP estimate', region:'region estimate', country:'country estimate', network:'IP estimate', nearby:'near your device', chosen:'set by you'};
   const cityPattern = /^\p{L}[\p{L}\p{M} .’'()-]*$/u;
 
   function message(text) {
@@ -39,23 +39,28 @@
     if (selection !== 'auto' || lookup || estimate?.nextAttempt > Date.now()) return;
     lookup = true;
     const version = preference;
+    displayOwnPlace();
     let place = null;
     try {
       const res = await fetch('https://api.db-ip.com/v2/free/self', {
         credentials:'omit', referrerPolicy:'no-referrer', signal:AbortSignal.timeout(5500)
       });
       if (!res.ok) throw new Error();
-      const {city, countryCode} = await res.json();
-      if (typeof city === 'string' && city.trim() && /^[A-Z]{2}$/.test(countryCode)) {
-        place = {city:city.trim().slice(0,85), country:countryCode};
+      const {city, stateProv, countryCode} = await res.json();
+      const locality = value => typeof value === 'string' ? value.trim().slice(0,85) : '';
+      if (/^[A-Z]{2}$/.test(countryCode) && !['XX','T1'].includes(countryCode)) {
+        place = {country:countryCode};
+        if (locality(city)) place.city = locality(city);
+        else if (locality(stateProv)) place.region = locality(stateProv);
       }
     } catch { /* A visit still counts if the public lookup is unavailable. */ }
     finally {
       lookup = false;
       if (selection === 'auto' && preference === version) {
-        estimate = {place, nextAttempt:Date.now() + (place ? 3600000 : 900000)};
+        estimate = {place, nextAttempt:Date.now() + (place ? 3600000 : 120000)};
         save('estimate', JSON.stringify(estimate));
         if (place) refresh(true);
+        else displayOwnPlace();
       }
     }
   }
@@ -64,15 +69,23 @@
     if (!minutes) return 'just now';
     return minutes < 60 ? minutes + 'm ago' : Math.floor(minutes / 60) + 'h ago';
   }
+  function displayOwnPlace() {
+    if (!lastVisit) return;
+    if (lastVisit.ownPlace) own.textContent = lastVisit.ownPlace + ' · ' + labels[lastVisit.mine];
+    else if (lastVisit.mine === 'hidden') own.textContent = 'Location hidden';
+    else if (lookup) own.textContent = 'Checking network location…';
+    else own.textContent = 'No location estimate available';
+  }
   function render(data) {
+    lastVisit = data;
     summary.textContent = data.active + ' here';
     panel.dataset.live = String(data.active > 0);
-    own.textContent = data.ownPlace ? data.ownPlace + ' · ' + labels[data.mine] :
-      data.mine === 'hidden' ? 'Location hidden' : 'City unavailable';
+    displayOwnPlace();
     list.replaceChildren();
     for (const item of data.recent.filter(row => !row.is_mine).slice(0,5)) {
       const row = document.createElement('li'), name = document.createElement('span'), time = document.createElement('time');
-      name.textContent = (item.source === 'nearby' ? 'Near ' : '') + item.place;
+      const area = item.source === 'region' || item.source === 'country' ? ' · ' + item.source : '';
+      name.textContent = (item.source === 'nearby' ? 'Near ' : '') + item.place + area;
       time.dateTime = new Date(item.last_seen * 1000).toISOString();
       time.textContent = age(data.now - item.last_seen);
       row.append(name, time); list.append(row);
@@ -82,7 +95,7 @@
     device.hidden = !navigator.geolocation;
     hide.hidden = selection === 'hidden';
     network.hidden = selection === 'auto';
-    if (data.mine === 'unknown' || data.mine === 'country') locateNetwork();
+    if (['unknown', 'country', 'region'].includes(data.mine)) locateNetwork();
   }
   async function refresh(force = false) {
     if (document.hidden) return;
@@ -104,6 +117,7 @@
       if (version === preference) render(data);
     } catch {
       if (version === preference) {
+        lastVisit = null;
         summary.textContent = 'Recent visits';
         panel.dataset.live = 'false';
         own.textContent = 'Visitor service unavailable. Retrying…';
