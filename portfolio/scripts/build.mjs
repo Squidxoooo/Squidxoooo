@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const dist=join(root,'dist');
-const mime={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.svg':'image/svg+xml','.json':'application/json','.woff':'font/woff','.png':'image/png','.pdf':'application/pdf'};
+const mime={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.svg':'image/svg+xml','.json':'application/json','.woff':'font/woff','.png':'image/png','.pdf':'application/pdf','.m4a':'audio/mp4'};
 const assets={};
 async function collect(directory,route=''){
   for(const entry of await readdir(directory,{withFileTypes:true})){
@@ -14,8 +14,8 @@ async function collect(directory,route=''){
     if(entry.isDirectory()){await collect(path,key);continue;}
     const ext=extname(path),type=mime[ext];
     if(!type)throw new Error('Unsupported asset: '+key);
-    const buffer=await readFile(path),binary=['.woff','.png','.pdf'].includes(ext);
-    assets[key]={type,binary,etag:'"'+createHash('sha256').update(buffer).digest('hex').slice(0,24)+'"',body:buffer.toString(binary?'base64':'utf8')};
+    const buffer=await readFile(path),binary=['.woff','.png','.pdf','.m4a'].includes(ext);
+    assets[key]={type,binary,size:buffer.length,etag:'"'+createHash('sha256').update(buffer).digest('hex').slice(0,24)+'"',body:buffer.toString(binary?'base64':'utf8')};
   }
 }
 await collect(dist);

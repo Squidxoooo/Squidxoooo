@@ -33,6 +33,11 @@ async function presence(request,env,cities){
     let input;try{input=JSON.parse(body);}catch{return json({error:'Invalid JSON'},400);}
     if(!input||typeof input.session!=='string'||!uuid.test(input.session))return json({error:'Invalid session'},400);
     mine=networkLocation(request);
+    if((mine.source==='unknown'||mine.source==='country')&&input.network){
+      const {city,country}=input.network;
+      if(typeof city!=='string'||!city.trim()||city.length>85||/[\u0000-\u001f<>]/u.test(city)||typeof country!=='string'||!/^[A-Z]{2}$/.test(country))return json({error:'Invalid network estimate'},400);
+      mine={place:city.trim()+', '+country,source:'network'};
+    }
     if(input.city!==undefined){
       if(!Number.isInteger(input.city)||input.city<0||input.city>=cities.length)return json({error:'Unknown city'},400);
       const [name,country]=cities[input.city];
@@ -47,9 +52,40 @@ async function presence(request,env,cities){
       WHERE excluded.last_seen >= visits.last_seen`).bind(input.session,mine.place,mine.source,now,now));
   }
   batch.push(query('SELECT COUNT(*) AS active FROM visits WHERE last_seen >= ?').bind(now-ACTIVE_SECONDS));
-  batch.push(query('SELECT place, source, arrived FROM visits WHERE last_seen >= ? ORDER BY arrived DESC LIMIT 5').bind(now-KEEP_SECONDS));
+  batch.push(query('SELECT place, source, arrived FROM visits WHERE last_seen >= ? AND place IS NOT NULL ORDER BY arrived DESC LIMIT 5').bind(now-KEEP_SECONDS));
   const result=await env.DB.batch(batch);
   return json({active:result.at(-2).results[0].active,recent:result.at(-1).results,mine:mine?.source??null,now});
+}
+
+// Decode only the base64 blocks touched by the browser's byte-range request.
+function audioResponse(asset,request,headers){
+  const size=asset.size;
+  let start=0,end=size-1,status=200;
+  headers['Accept-Ranges']='bytes';
+  const range=request.headers.get('Range');
+  if(range&&(!request.headers.has('if-range')||request.headers.get('if-range')===asset.etag)){
+    const match=/^bytes=(\d*)-(\d*)$/.exec(range);
+    if(match&&(match[1]||match[2])){
+      if(match[1]){
+        start=Number(match[1]);
+        if(match[2])end=Math.min(end,Number(match[2]));
+      }else start=Math.max(0,size-Number(match[2]));
+      if(start>end||start>=size)return new Response(null,{status:416,headers:{...headers,'Content-Range':'bytes */'+size}});
+      status=206;headers['Content-Range']='bytes '+start+'-'+end+'/'+size;
+    }
+  }
+  headers['Content-Length']=String(end-start+1);
+  if(request.method==='HEAD')return new Response(null,{status,headers});
+  const block=Math.floor(start/3);
+  const encoded=asset.body.slice(block*4,Math.ceil((end+1)/3)*4);
+  let bytes;
+  if(typeof Uint8Array.fromBase64==='function')bytes=Uint8Array.fromBase64(encoded);
+  else{
+    const binary=atob(encoded);bytes=new Uint8Array(binary.length);
+    for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+  }
+  const offset=start-block*3;
+  return new Response(bytes.subarray(offset,offset+end-start+1),{status,headers});
 }
 
 export function createSite(assets){
@@ -68,6 +104,7 @@ export function createSite(assets){
       if(!asset)return new Response('Page not found',{status:404,headers:commonHeaders});
       const headers={'Content-Type':asset.type,'Cache-Control':'no-cache',ETag:asset.etag,'X-Content-Type-Options':'nosniff'};
       if(request.headers.get('if-none-match')===asset.etag)return new Response(null,{status:304,headers});
+      if(asset.type==='audio/mp4')return audioResponse(asset,request,headers);
       if(request.method==='HEAD')return new Response(null,{headers});
       const body=asset.binary?Uint8Array.from(atob(asset.body),c=>c.charCodeAt(0)):asset.body;
       return new Response(body,{headers});

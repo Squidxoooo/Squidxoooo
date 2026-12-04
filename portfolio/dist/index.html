@@ -14,26 +14,23 @@
 <body>
   <canvas id="sky" aria-hidden="true"></canvas>
   <header class="mast">
-    <a class="wordmark" href="./" aria-label="Prithvi, home">
-      <img src="./assets/star.svg" width="26" height="26" alt="">prithvi<span class="logodot">.</span>
+    <a class="wordmark" href="./" aria-label="Home">
+      <img src="./assets/star.svg" width="26" height="26" alt="">
     </a>
     <nav class="settings" aria-label="Display and sound">
       <button type="button" id="theme" aria-label="Day theme" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16.5 12.3A7.2 7.2 0 0 1 7.7 3.5a7.1 7.1 0 1 0 8.8 8.8Z"/></svg><span>night</span></button>
       <i>/</i>
-      <button type="button" id="sound" aria-label="Play Solar Eclipse by Drake and Don Toliver" aria-controls="music" aria-expanded="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 9v2m4-5v8m4-11v14m4-11v8m4-5v2"/></svg><span>sound off</span></button>
+      <button type="button" id="sound" aria-label="Play Solar Eclipse by Drake and Don Toliver" aria-controls="soundtrack" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 9v2m4-5v8m4-11v14m4-11v8m4-5v2"/></svg><span>sound off</span></button>
       <i>/</i>
       <button type="button" id="motion" aria-label="Motion" aria-pressed="true"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M1 10c2-6 4-6 7 0s5 6 7 0c1-2 2-4 4-4"/></svg><span>motion on</span></button>
     </nav>
   </header>
-  <aside id="music" class="music-panel" aria-label="Music player" hidden>
-    <div class="music-title"><span>Solar Eclipse <small>Drake &amp; Don Toliver</small></span><button id="stop-music" type="button" aria-label="Stop music and close player">×</button></div>
-    <div id="music-frame"></div>
-    <a href="https://www.youtube.com/watch?v=eJFi2TK5174" target="_blank" rel="noopener">Listen on YouTube</a>
-  </aside>
+  <audio id="soundtrack" src="./assets/solar-eclipse.m4a" preload="none"></audio>
+  <span id="music-status" class="sr-only" role="status"></span>
   <main class="stage" aria-label="Introduction">
     <section class="intro">
       <p class="field"><span aria-hidden="true"></span>Applied AI &amp; machine learning</p>
-      <h1 class="bio"><span class="phrase">hi, i’m </span><button class="word name" data-card="about" aria-controls="about" aria-expanded="false">prithvi</button><span class="phrase">. I build things that learn from data. Explore </span><button class="word" data-card="projects" aria-controls="projects" aria-expanded="false">my projects</button><span class="phrase">, read </span><a class="word" href="./resume.html" data-card="resume" aria-controls="resume" aria-expanded="false">my résumé</a><span class="phrase">, or just </span><button class="word" data-card="hello" aria-controls="hello" aria-expanded="false">say hello</button><span class="phrase">.</span></h1>
+      <h1 class="bio"><span class="phrase">hi, i’m </span><button class="word name" data-card="about" aria-controls="about" aria-expanded="false">prithvi</button><span class="phrase">. I’m learning to tell sensor noise from early signs of failure. Explore </span><button class="word" data-card="projects" aria-controls="projects" aria-expanded="false">my projects</button><span class="phrase">, read </span><a class="word" href="./resume.html" data-card="resume" aria-controls="resume" aria-expanded="false">my résumé</a><span class="phrase">, or just </span><button class="word" data-card="hello" aria-controls="hello" aria-expanded="false">say hello</button><span class="phrase">.</span></h1>
     </section>
     <figure class="art" id="art">
       <div class="art-frame" id="art-frame" tabindex="0" role="group" aria-label="ASCII Earth. Drag or use the left and right arrow keys to rotate the globe.">
@@ -46,7 +43,7 @@
   <footer class="foot">
     <details class="visits" id="visits">
       <summary><span class="live-dot"></span><span id="visit-summary">Recent visits</span></summary>
-      <section aria-label="Recent visits"><h2>Here lately</h2><ul id="visit-list"></ul><p id="visit-note" role="status">Loading recent visits…</p><button type="button" id="share-city" hidden>Share my nearest city</button><button type="button" id="hide-city" hidden>Hide my location</button><small>Approximate network location · active within 2 min</small></section>
+      <section aria-label="Recent visits"><h2>Here lately</h2><ul id="visit-list"></ul><p id="visit-note" role="status">Loading recent visits…</p><button type="button" id="share-city" hidden>Share my nearest city</button><button type="button" id="hide-city" hidden>Hide my location</button><button type="button" id="network-city" hidden>Use network location</button><small>Active within 2 min · approximate city from the host or <a href="https://db-ip.com/" rel="external">DB-IP</a></small></section>
     </details>
     <span class="signature">© 2026 Prithvi Singh Kshatriya</span>
     <nav aria-label="Find Prithvi"><a href="https://github.com/Squidxoooo">GitHub</a><i>/</i><a href="https://www.linkedin.com/in/prithvi-singh-kshatriya-4ba345390/">LinkedIn</a><i>/</i><a href="mailto:kshatriyaprithvi40@gmail.com">Email</a></nav>

@@ -5,26 +5,42 @@
   const sound=document.getElementById('sound');
   const triggers=[...document.querySelectorAll('[data-card]')];
   let anchor=null, panel=null, pinned=false, closeTimer=0, restoring=false;
-  const music=document.getElementById('music');
-  const playerSlot=document.getElementById('music-frame');
-  function setMusic(open){
-    // Create the official player during the click so audio has a user gesture.
-    playerSlot.replaceChildren();
-    music.hidden=!open;
-    sound.setAttribute('aria-expanded',String(open));
-    sound.setAttribute('aria-label',open?'Stop Solar Eclipse':'Play Solar Eclipse by Drake and Don Toliver');
-    sound.querySelector('span').textContent=open?'sound on':'sound off';
-    if(!open)return;
-    const player=document.createElement('iframe');
-    player.title='Solar Eclipse — Drake & Don Toliver';
-    player.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';
-    player.referrerPolicy='strict-origin-when-cross-origin';
-    player.src='https://www.youtube-nocookie.com/embed/eJFi2TK5174?autoplay=1&playsinline=1&rel=0';
-    playerSlot.append(player);
+  const track=document.getElementById('soundtrack');
+  const musicStatus=document.getElementById('music-status');
+  let requested=false,generation=0;
+  function soundLabel(on,loading=false){
+    sound.setAttribute('aria-pressed',String(on));
+    sound.setAttribute('aria-label',on||loading?'Stop Solar Eclipse':'Play Solar Eclipse by Drake and Don Toliver');
+    sound.querySelector('span').textContent=loading?'loading…':on?'sound on':'sound off';
   }
-  sound.onclick=()=>setMusic(music.hidden);
-  document.getElementById('stop-music').onclick=()=>{setMusic(false);sound.focus();};
-  music.addEventListener('keydown',e=>{if(e.key==='Escape'){setMusic(false);sound.focus();}});
+  function stopTrack(){
+    generation++;requested=false;track.pause();
+    if(track.readyState>0)track.currentTime=0;
+    musicStatus.textContent='';soundLabel(false);
+  }
+  sound.onclick=async()=>{
+    if(requested){stopTrack();return;}
+    requested=true;const current=++generation;
+    musicStatus.textContent='';soundLabel(false,true);
+    try{
+      if(track.readyState>0)track.currentTime=0;
+      await track.play();
+      if(current===generation&&requested)soundLabel(true);
+    }catch{
+      if(current!==generation)return;
+      requested=false;soundLabel(false);
+      musicStatus.textContent='Audio could not start. Press the sound button to retry.';
+      sound.title=musicStatus.textContent;
+    }
+  };
+  track.addEventListener('playing',()=>{if(requested){sound.title='Solar Eclipse · Drake & Don Toliver';soundLabel(true);}});
+  track.addEventListener('pause',()=>{if(track.paused&&requested){requested=false;generation++;soundLabel(false);}});
+  track.addEventListener('ended',stopTrack);
+  track.addEventListener('error',()=>{
+    requested=false;generation++;soundLabel(false);
+    musicStatus.textContent='Audio is unavailable.';sound.title=musicStatus.textContent;
+  });
+  window.addEventListener('pagehide',stopTrack);
   function store(key,value){
     try{localStorage.setItem('prithvi.'+key,value);}catch{/* Preferences still apply to this visit. */}
   }

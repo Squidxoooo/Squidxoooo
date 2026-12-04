@@ -326,7 +326,7 @@
   function disturbInk(){
     // Sample just the fingertip-sized area. Preserve the colors of the grains
     // that travel out to the rim, including on a partially assembled scene.
-    if(lens.strength<.018)return;
+    if(mode==='earth'||lens.strength<.018)return;
     const r=53,diameter=r*2,left=lens.x-r,top=lens.y-r,scale=canvas.width/W,sy=canvas.height/H;
     probeContext.clearRect(0,0,65,65);
     probeContext.drawImage(canvas,left*scale,top*sy,diameter*scale,diameter*sy,0,0,65,65);
@@ -383,6 +383,7 @@
     next||='earth';if(next===mode)return;
     const previous=map&&motion?snapshot():null;
     transition=null;mode=next;entered=clock;label();
+    if(mode==='earth'){lens.strength=0;lens.active=false;}
     if(previous){
       const from=sampleScene(previous);
       drawScene();const to=sampleScene(canvas);
@@ -391,7 +392,7 @@
     paint();wake();
   }
   function trackPointer(e){
-    if(!motion)return;
+    if(!motion||mode==='earth')return;
     const bounds=frame.getBoundingClientRect();
     lens.tx=(e.clientX-bounds.left)*W/bounds.width;lens.ty=(e.clientY-bounds.top)*H/bounds.height;
     if(!lens.active&&lens.strength<.05){lens.x=lens.tx;lens.y=lens.ty;}
@@ -414,8 +415,6 @@
     if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;
     e.preventDefault();angle+=(e.key==='ArrowLeft'?-1:1)*.16;paint();
   });
-  frame.addEventListener('mouseenter',()=>{if(mode==='earth')caption.textContent='drag to rotate';});
-  frame.addEventListener('mouseleave',label);
   document.addEventListener('visibilitychange',()=>{lastTime=null;wake();});
   new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;wake();}).observe(frame);
   new ResizeObserver(resize).observe(frame);
