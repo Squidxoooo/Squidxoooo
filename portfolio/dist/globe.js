@@ -18,6 +18,22 @@
   let motion = document.documentElement.dataset.motion === 'on';
   let dragging = null, raf = 0, lastTime = null, visible = true, clock = 0;
   const turnSeconds = 32;
+  let entered=0,transition=null;
+  const lens={x:0,y:0,tx:0,ty:0,strength:0,active:false};
+  const probe=document.createElement('canvas');
+  probe.width=probe.height=65;
+  const probeContext=probe.getContext('2d',{willReadFrequently:true});
+  const sampler=document.createElement('canvas');
+  sampler.width=W/2;sampler.height=H/2;
+  const sampleContext=sampler.getContext('2d',{willReadFrequently:true});
+  const elapsed=()=>motion?Math.max(0,clock-entered):20;
+  const clamp=t=>Math.min(1,Math.max(0,t));
+  const smooth=t=>t*t*(3-2*t);
+  function signal(x,depth){
+    const ridge=96*Math.exp(-((x-.15+depth*.48)**2/.105+(depth-.59)**2/.14));
+    const ripple=12*Math.sin(8*x+depth*5)*Math.exp(-2*x*x);
+    return [cx+x*158+(depth-.5)*80,cy+28+(depth-.5)*116+x*11-ridge-ripple];
+  }
   const dark = {
     sea:['#34494b','#476366','#597b7c','#719795','#88aba4','#a8c4b8','#c2d7c9'],
     land:['#63766b','#90a58c','#abc39e','#c6d4a7','#d8d9b0','#e7dfbf','#f4edd3'],
@@ -145,11 +161,17 @@
       for(let trace=0;trace<34;trace++){
         const depth=trace/33,points=[];
         for(let x=-1;x<=1.005;x+=.016){
-          const ridge=96*Math.exp(-((x-.15+depth*.48)**2/.105+(depth-.59)**2/.14));
-          const ripple=12*Math.sin(8*x+depth*5)*Math.exp(-2*x*x);
-          points.push([cx+x*158+(depth-.5)*80,cy+28+(depth-.5)*116+x*11-ridge-ripple]);
+          points.push(signal(x,depth));
         }
         path(points);
+      }
+    }else if(kind==='ink'){
+      s.fillStyle='#fff';s.font='italic 29px Georgia,serif';s.fillText('Prithvi',303,191);
+      s.lineWidth=2.3;
+      for(let i=0;i<5;i++){
+        const y=215+i*14;
+        s.beginPath();s.moveTo(304,y+2);
+        s.bezierCurveTo(327,y-4,354,y-2,i===4?366:393,y-8);s.stroke();
       }
     }else if(kind==='resume'){
       // Two sheets of an open field notebook with a gently curved spine.
@@ -158,6 +180,7 @@
         s.bezierCurveTo(cx+24*side,138,cx+94*side,150,cx+128*side,132);
         s.lineTo(cx+128*side,302);
         s.bezierCurveTo(cx+100*side,323,cx+33*side,303,cx,337);s.closePath();s.stroke();
+        if(side>0)return;
         for(let i=0;i<11;i++){
           const y=174+i*11,span=(i%4===2?72:101);
           s.beginPath();s.moveTo(cx+13*side,y);
@@ -196,7 +219,8 @@
     illustrations.set(key,result);return result;
   }
   function earthrise(){
-    context.save();context.translate(126,52);context.scale(.54,.54);earth(false);context.restore();
+    const rise=33*(1-smooth(clamp(elapsed()/1.9)));
+    context.save();context.translate(126,52+rise);context.scale(.54,.54);earth(false);context.restore();
     const horizon=x=>245+(x-288)**2*.00076;
     context.fillStyle=document.documentElement.dataset.theme==='day'?'#f1f0e9':'#0b100f';
     context.beginPath();context.moveTo(55,431);
@@ -210,26 +234,125 @@
     }
     spark(163,124,3,palette.star);spark(393,82,3,palette.gold);
   }
-  function paint(){
-    if(!map)return;
+  function writeNotebook(){
+    const ink=illustration('ink');
+    const rows=[[161,38,76],[202,17,94],[216,17,94],[230,17,94],[244,17,94],[258,22,67]];
+    const position=clamp((elapsed()-.55)/4)*rows.length;
+    let penX=390,penY=283;
+    context.save();context.beginPath();
+    rows.forEach(([y,h,w],i)=>{
+      const amount=clamp(position-i);
+      context.rect(301,y,w*amount,h);
+      if(position>=i&&position<i+1){
+        penX=303+w*amount;penY=y+h*.72-4*Math.sin(amount*Math.PI*4);
+      }
+    });
+    context.clip();context.drawImage(ink,0,0,W,H);context.restore();
+    // An oblique three-sided nib ends at the next character to be drawn.
+    for(let i=0;i<17;i++){
+      const x=penX+i*.95,y=penY-i*1.16;
+      drawGlyph(x,y,i%3===0?'+':':',i<3?13:9);
+      if(i>3)drawGlyph(x+2.5,y+1.3,':',8);
+    }
+  }
+  function drawScene(){
     context.clearRect(0,0,W,H);
     if(mode==='earth'){earth();spark(89,101,4,palette.star);spark(496,272,3,palette.pale);return;}
     if(mode==='about'){earthrise();return;}
     context.drawImage(illustration(mode),0,0,W,H);
+    if(mode==='resume'){writeNotebook();return;}
     if(mode==='hello'){
-      const travel=(clock*.35)%1;
+      const travel=(elapsed()*.42)%1;
       for(let j=0;j<3;j++){
-        const t=(travel+j/3)%1,r=13+56*t;
-        for(let i=0;i<28;i++){
-          const theta=-2.71+i*.038;
-          drawGlyph(239+Math.cos(theta)*r,148+Math.sin(theta)*r,'.',Math.floor(6*(1-t)));
+        const t=(travel+j/3)%1,r=12+80*t;
+        for(let i=0;i<36;i++){
+          const theta=-2.71+i*.032;
+          drawGlyph(239+Math.cos(theta)*r,148+Math.sin(theta)*r,t<.65?'+':'.',Math.floor(7*(1-t)));
         }
       }
-    }else{
-      const x=mode==='projects'?cx+Math.sin(clock*.4)*116:cx;
-      const y=mode==='projects'?cy+22:164;
-      spark(x,y,3+Math.round(Math.sin(clock)*1.3),palette.gold);
+      return;
     }
+    const scan=-1+2*((elapsed()*.22)%1);
+    for(let i=0;i<25;i++){
+      const x=scan-i*.012;
+      if(x< -1)break;
+      const [px,py]=signal(x,.58);
+      drawGlyph(px,py,i<10?'+':'.',i<8?13:10);
+      if(!i)spark(px,py,4,palette.gold);
+    }
+  }
+  function isInk(p,k,day){
+    if(p[k+3]<25)return false;
+    const light=(p[k]+p[k+1]+p[k+2])/3;
+    return day?light<199:light>36;
+  }
+  function sampleScene(source){
+    sampleContext.clearRect(0,0,W/2,H/2);
+    sampleContext.drawImage(source,0,0,W/2,H/2);
+    const p=sampleContext.getImageData(0,0,W/2,H/2).data,points=[];
+    const day=document.documentElement.dataset.theme==='day';
+    for(let y=1;y<H/2;y+=2)for(let x=1;x<W/2;x+=2){
+      const k=(y*(W/2)+x)*4;if(!isInk(p,k,day))continue;
+      const dx=x*2-cx,dy=y*2-cy;
+      points.push({x:x*2,y:y*2,order:Math.floor((Math.atan2(dy,dx)+Math.PI)*19)*1000+Math.hypot(dx,dy)});
+    }
+    return points.sort((a,b)=>a.order-b.order);
+  }
+  function snapshot(){
+    const copy=document.createElement('canvas');
+    copy.width=canvas.width;copy.height=canvas.height;copy.getContext('2d').drawImage(canvas,0,0);
+    return copy;
+  }
+  function rearrange(){
+    const {from,to,previous,at}=transition,t=clamp((clock-at)/.92);
+    if(t===1){transition=null;return;}
+    const ease=smooth(t),arc=Math.sin(Math.PI*t);
+    // Leave the complete target underneath, then bring it in as the grains settle.
+    context.save();context.globalCompositeOperation='destination-in';
+    context.fillStyle='rgba(0,0,0,'+clamp((t-.55)/.45)+')';context.fillRect(0,0,W,H);context.restore();
+    if(t<.32){
+      context.globalAlpha=1-t/.32;context.drawImage(previous,0,0,W,H);context.globalAlpha=1;
+    }
+    const count=Math.min(1450,Math.max(from.length,to.length));
+    context.globalAlpha=clamp(t/.15)*clamp((1-t)/.23);
+    for(let i=0;i<count;i++){
+      const a=from[Math.floor(i*from.length/count)],b=to[Math.floor(i*to.length/count)];
+      const x=a.x+(b.x-a.x)*ease+arc*(Math.sin(i*5.17)*12-(b.y-a.y)*.12);
+      const y=a.y+(b.y-a.y)*ease+arc*(Math.cos(i*3.23)*11+(b.x-a.x)*.12);
+      drawGlyph(x,y,i%8===0?'+':':',i%7+6);
+    }
+    context.globalAlpha=1;
+  }
+  function disturbInk(){
+    // Sample just the fingertip-sized area. Preserve the colors of the grains
+    // that travel out to the rim, including on a partially assembled scene.
+    if(lens.strength<.018)return;
+    const r=53,diameter=r*2,left=lens.x-r,top=lens.y-r,scale=canvas.width/W,sy=canvas.height/H;
+    probeContext.clearRect(0,0,65,65);
+    probeContext.drawImage(canvas,left*scale,top*sy,diameter*scale,diameter*sy,0,0,65,65);
+    const pixels=probeContext.getImageData(0,0,65,65).data,day=document.documentElement.dataset.theme==='day';
+    context.save();
+    const mask=context.createRadialGradient(lens.x,lens.y,r*.77,lens.x,lens.y,r);
+    mask.addColorStop(0,'rgba(0,0,0,'+(.89*lens.strength)+')');mask.addColorStop(1,'rgba(0,0,0,0)');
+    context.globalCompositeOperation='destination-out';context.fillStyle=mask;
+    context.fillRect(left,top,diameter,diameter);context.restore();
+    for(let y=1;y<65;y+=2)for(let x=1;x<65;x+=2){
+      const dx=(x-32)*diameter/65,dy=(y-32)*diameter/65,d=Math.hypot(dx,dy);
+      const k=(y*65+x)*4;if(d>=r||!isInk(pixels,k,day))continue;
+      const force=(1-d/r)*lens.strength,angle=Math.atan2(dy,dx)+force*.29;
+      const reach=d+force*(r-4+9*Math.sin(x*1.3+y*.66));
+      const shine=(pixels[k]+pixels[k+1]+pixels[k+2])/3;
+      const color=day?clamp((225-shine)/140):clamp(shine/160);
+      const px=lens.x+Math.cos(angle)*reach,py=lens.y+Math.sin(angle)*reach;
+      context.fillStyle=(x+y)%17===0?palette.gold:palette.land[Math.min(6,Math.floor(2+color*4))];
+      context.globalAlpha=lens.strength*(.38+color*.55);
+      context.fillRect(px,py,(x+y)%7===0?2.2:1.3,1.4);
+    }
+    context.globalAlpha=1;
+  }
+  function paint(){
+    if(!map)return;
+    drawScene();if(transition)rearrange();disturbInk();
   }
   function resize(){
     const scale=Math.max(1,Math.min(2.5,devicePixelRatio || 1)*Math.min(1.7,frame.clientWidth/W));
@@ -243,6 +366,9 @@
     if(now-lastTime>=58){
       const delta=Math.min(.25,(now-lastTime)/1000);
       clock+=delta;
+      const follow=1-Math.exp(-16*delta);
+      lens.x+=(lens.tx-lens.x)*follow;lens.y+=(lens.ty-lens.y)*follow;
+      lens.strength+=((lens.active?1:0)-lens.strength)*follow;
       if(!dragging)angle=(angle+tau*delta/turnSeconds)%tau;
       lastTime=now;paint();
     }
@@ -253,16 +379,36 @@
   }
   const captions={projects:'signal traces',resume:'field notes',hello:'listening',about:'earthrise'};
   function label(){caption.textContent=captions[mode] || (motion?'earth, slowly turning':'earth, at rest');}
-  function setMode(next){mode=next||'earth';label();paint();wake();}
+  function setMode(next){
+    next||='earth';if(next===mode)return;
+    const previous=map&&motion?snapshot():null;
+    transition=null;mode=next;entered=clock;label();
+    if(previous){
+      const from=sampleScene(previous);
+      drawScene();const to=sampleScene(canvas);
+      if(from.length&&to.length)transition={from,to,previous,at:clock};
+    }
+    paint();wake();
+  }
+  function trackPointer(e){
+    if(!motion)return;
+    const bounds=frame.getBoundingClientRect();
+    lens.tx=(e.clientX-bounds.left)*W/bounds.width;lens.ty=(e.clientY-bounds.top)*H/bounds.height;
+    if(!lens.active&&lens.strength<.05){lens.x=lens.tx;lens.y=lens.ty;}
+    lens.active=true;
+  }
+  frame.addEventListener('pointerleave',()=>{lens.active=false;});
   frame.addEventListener('pointerdown',e=>{
+    trackPointer(e);
     if(mode!=='earth'||e.button!==0)return;
     dragging={id:e.pointerId,x:e.clientX,start:angle};frame.setPointerCapture(e.pointerId);
   });
   frame.addEventListener('pointermove',e=>{
+    trackPointer(e);
     if(dragging?.id!==e.pointerId)return;
     angle=dragging.start-(e.clientX-dragging.x)/Math.max(1,frame.clientWidth)*tau;paint();
   });
-  function release(){dragging=null;wake();}
+  function release(e){dragging=null;if(e.pointerType!=='mouse')lens.active=false;wake();}
   frame.addEventListener('pointerup',release);frame.addEventListener('pointercancel',release);
   frame.addEventListener('keydown',e=>{
     if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;
@@ -275,7 +421,9 @@
   new ResizeObserver(resize).observe(frame);
   document.addEventListener('portfolio-card',e=>setMode(e.detail));
   document.addEventListener('portfolio-settings',()=>{
-    motion=document.documentElement.dataset.motion==='on';updatePalette();buildAtlas();label();paint();wake();
+    motion=document.documentElement.dataset.motion==='on';transition=null;
+    if(!motion){lens.strength=0;lens.active=false;}
+    updatePalette();buildAtlas();label();paint();wake();
   });
   updatePalette();buildAtlas();label();
   const image=new Image();

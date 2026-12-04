@@ -123,3 +123,9 @@ h1{font-weight:400;margin:0}
 
 .visits section button{display:block;color:var(--link);text-decoration:underline;text-underline-offset:3px;padding:.35rem 0;font-size:.72rem}
 .visits section button[hidden]{display:none}
+
+@media(hover:hover){
+  .intro:has(.word[aria-expanded=true]) .phrase,.intro:has(.word[aria-expanded=true]) .word[aria-expanded=false]{filter:blur(1.2px);opacity:.74}
+  .intro:has(.word[aria-expanded=true]) .field{opacity:.55}
+  [data-motion=on] .intro :is(.phrase,.field,.word){transition:filter .22s,opacity .22s,color .18s,text-shadow .18s}
+}

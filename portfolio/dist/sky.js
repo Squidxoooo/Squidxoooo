@@ -5,7 +5,7 @@
   // The points form a small, loose star cluster above the wordmark.
   const bright=[[.06,.46],[.14,.63],[.23,.44],[.33,.50],[.45,.31],[.55,.39],[.68,.17],[.79,.23]];
   const stars=[],dust=[];
-  let seed=17431,frame=0,last=0,time=0,lastBurst=-5,width=0,height=0,mouse=null;
+  let seed=17431,frame=0,last=0,time=0,lastBurst=-5,lastFall=0,width=0,height=0,mouse=null;
   const random=()=>((seed=(seed*1664525+1013904223)>>>0)/4294967296);
   for(let i=0;i<124;i++){
     const x=random(),y=.66-.65*x+(random()+random()-1)*.40;
@@ -28,8 +28,13 @@
     const day=document.documentElement.dataset.theme==='day';
     const accent=day?'#507660':'#c2ddc9',gold=day?'#9b723c':'#f0d19d';
     for(const s of stars){
-      const x=s.x*width,y=s.y*height;
-      const near=mouse?Math.max(0,1-Math.hypot(x-mouse.x,y-mouse.y)/90):0;
+      const homeX=s.x*width,homeY=s.y*height;
+      const dx=mouse?homeX-mouse.x:0,dy=mouse?homeY-mouse.y:0;
+      const distance=Math.hypot(dx,dy),near=mouse?Math.max(0,1-distance/94):0;
+      const scatter=near*near*23/Math.max(1,distance);
+      s.offsetX=moving()?(s.offsetX||0)*.81+dx*scatter*.19:0;
+      s.offsetY=moving()?(s.offsetY||0)*.81+dy*scatter*.19:0;
+      const x=homeX+s.offsetX,y=homeY+s.offsetY;
       const pulse=.56+.24*Math.sin(s.phase+time*s.rate);
       ctx.globalAlpha=Math.min(1,pulse+near*.6);
       const size=s.size*(1+near*.65);
@@ -55,6 +60,11 @@
     if(now-last>=40){
       time+=Math.min((now-last)/1000,.15);last=now;
       for(let i=dust.length-1;i>=0;i--)if(time-dust[i].born>=dust[i].life)dust.splice(i,1);
+      if(time-lastFall>6.8){
+        const source=stars[Math.floor(random()*stars.length)];
+        dust.push({x:source.x*width,y:source.y*height,vx:9+random()*12,vy:4,life:2.6,born:time});
+        lastFall=time;
+      }
       draw();
     }
     frame=requestAnimationFrame(tick);
@@ -70,7 +80,11 @@
     mouse={x,y};
     if(time-lastBurst<.32 || dust.length>24)return;
     lastBurst=time;
-    for(let i=0;i<3;i++)dust.push({x:x+(random()-.5)*26,y:y+(random()-.5)*16,vx:7+random()*18,vy:3+random()*10,life:1.3+random()*1.2,born:time});
+    const nearby=stars.filter(s=>Math.hypot(s.x*width-x,s.y*height-y)<95);
+    for(let i=0;i<Math.min(4,nearby.length);i++){
+      const star=nearby[Math.floor(random()*nearby.length)];
+      dust.push({x:star.x*width,y:star.y*height,vx:8+random()*20,vy:5+random()*10,life:1.5+random()*1.2,born:time});
+    }
   }
   window.addEventListener('pointermove',interact,{passive:true});
   window.addEventListener('pointerdown',interact,{passive:true});

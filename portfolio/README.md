@@ -1,6 +1,6 @@
 # Prithvi’s portfolio
 
-A personal site about applied AI and machine learning. The Earth rotates in a canvas made of monospace glyphs. Hover, focus, or tap the underlined words to explore the projects, résumé, and contact details. The globe completes a rotation every 32 seconds and also supports dragging and the left and right arrow keys.
+A personal site about applied AI and machine learning. The Earth rotates in a canvas made of monospace glyphs. Hover, focus, or tap the underlined words to explore the projects, résumé, and contact details. Moving a pointer across the artwork pushes its grains into a small ring. Switching words rearranges the grains, and the résumé notebook inks itself while open. The motion control and system reduced-motion preference also apply to these effects. The globe completes a rotation every 32 seconds and also supports dragging and the left and right arrow keys.
 
 ## Run locally
 

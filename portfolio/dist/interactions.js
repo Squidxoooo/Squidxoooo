@@ -52,19 +52,19 @@
     const top=r.top>=h+gap+pad?r.top-h-gap:Math.min(r.bottom+gap,innerHeight-h-pad);
     panel.style.left=left+'px';panel.style.top=Math.max(pad,top)+'px';
   }
-  function close(restore=false){
+  function close(restore=false,returnToEarth=true){
     clearTimeout(closeTimer);
     if(!panel)return;
     const previous=anchor;
     panel.hidden=true;previous.setAttribute('aria-expanded','false');
     panel=null;anchor=null;pinned=false;
-    document.dispatchEvent(new CustomEvent('portfolio-card',{detail:'earth'}));
+    if(returnToEarth)document.dispatchEvent(new CustomEvent('portfolio-card',{detail:'earth'}));
     if(restore){restoring=true;previous.focus({preventScroll:true});restoring=false;}
   }
   function open(trigger,pin=false){
     clearTimeout(closeTimer);
     if(anchor===trigger){pinned||=pin;return;}
-    close();anchor=trigger;panel=document.getElementById(trigger.dataset.card);
+    close(false,false);anchor=trigger;panel=document.getElementById(trigger.dataset.card);
     pinned=pin;panel.hidden=false;anchor.setAttribute('aria-expanded','true');position();
     document.dispatchEvent(new CustomEvent('portfolio-card',{detail:trigger.dataset.card}));
   }
