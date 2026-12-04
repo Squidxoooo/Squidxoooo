@@ -1,0 +1,13 @@
+{
+  "name": "prithviorbits",
+  "pages_build_output_dir": "./pages-dist",
+  "compatibility_date": "2026-12-01",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "prithviorbits-visits",
+      "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID",
+      "migrations_dir": "drizzle"
+    }
+  ]
+}

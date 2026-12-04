@@ -16,6 +16,15 @@ With Node 22.13 or newer, run `npm run dev` from this folder and open `http://lo
 - The visit panel counts visible sessions with a heartbeat in the past two minutes. The server prefers the host’s approximate city. When the host omits the city, the browser requests its own network estimate from DB-IP over HTTPS. DB-IP receives the visitor’s connection IP. The app uses the most specific location available from the lookup: city, region or country. A broader result is labeled as such, and a conflicting country estimate cannot replace the country reported by the host. The app caches successful estimates in the tab for one hour and retries failed lookups after two minutes while the page is active. Hiding the location disables further lookups in that browser. The panel pins the current session under **Your visit**, labels its location source, and lists other sessions by their most recent heartbeat. Visitors can replace any IP estimate using **Use device location** or **Set city**. Device lookup uses browser permission and a local city catalog. It sends only the catalog index and accepts a city within 25 km when the device reports accuracy within 15 km. After the visitor chooses device location, a new tab can check it again if browser permission is still granted. Manual selection sends a city and a two-letter country code for this tab. Visitors can hide their location at any time. The panel shows the past day, and each heartbeat prunes older rows.
 - Run `npm run build` before publishing. The script bundles the frontend into `dist/server/index.js` and copies the D1 migration into `dist/.openai/drizzle/`. Worker source lives in `worker/site.mjs`.
 
+## Publish to Cloudflare Pages
+
+The Pages build serves the portfolio and soundtrack as static assets and runs a Function only for the visitor API. GitHub holds the editable source. The soundtrack is supplied as a local build input.
+
+1. Inside `portfolio/`, run `npx wrangler@4 login`. Create a database with `npx wrangler@4 d1 create prithviorbits-visits`.
+2. Copy `wrangler.pages.example.jsonc` to `wrangler.jsonc` and fill in the returned database ID. Run `npx wrangler@4 d1 migrations apply DB --remote`.
+3. Create the Pages project once using `npx wrangler@4 pages project create prithviorbits --production-branch main`. If the name is taken, use the available project name in the configuration and commands.
+4. Include the chosen soundtrack at `dist/assets/solar-eclipse.m4a`. For each release, run `npm run build:pages` and then `npx wrangler@4 pages deploy pages-dist --project-name prithviorbits --branch main`. Wrangler prints the deployment address. The project keeps the same production address across releases.
+
 ## Free public hosting with Cloudflare Workers
 
 The Worker and its D1 database can run on Cloudflare’s free tier. Cloudflare supplies the `workers.dev` address. Personal domain registration is separate. A free Worker address takes the form `<worker>.<account-subdomain>.workers.dev`. For example, set your Worker name to `orbit` and choose `prithvibuilds` as your account subdomain in **Workers & Pages** to get `orbit.prithvibuilds.workers.dev`, subject to availability.

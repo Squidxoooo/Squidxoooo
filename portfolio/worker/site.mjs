@@ -74,6 +74,11 @@ async function presence(request,env,cities){
   return json({active:result.at(-2).results[0].active,recent:result.at(-1).results,mine:mine?.source??null,ownPlace:mine?.place??null,now});
 }
 
+export async function visitorActivity(request,env,cities){
+  try{return await presence(request,env,cities);}
+  catch{return json({error:'Visitor activity is temporarily unavailable'},503);}
+}
+
 // Decode only the base64 blocks touched by the browser's byte-range request.
 function audioResponse(asset,request,headers){
   const size=asset.size;
@@ -111,10 +116,8 @@ export function createSite(assets){
     async fetch(request,env){
       const path=new URL(request.url).pathname;
       if(path==='/api/visits'){
-        try{
-          cities??=JSON.parse(assets['/assets/cities.json'].body);
-          return await presence(request,env,cities);
-        }catch{return json({error:'Visitor activity is temporarily unavailable'},503);}
+        cities??=JSON.parse(assets['/assets/cities.json'].body);
+        return visitorActivity(request,env,cities);
       }
       if(request.method!=='GET'&&request.method!=='HEAD')return new Response(null,{status:405,headers:{Allow:'GET, HEAD'}});
       const asset=Object.hasOwn(assets,path==='/'?'/index.html':path)?assets[path==='/'?'/index.html':path]:null;
