@@ -17,15 +17,16 @@
   let mode = 'earth', map, mapWidth, mapHeight, palette;
   let motion = document.documentElement.dataset.motion === 'on';
   let dragging = null, raf = 0, lastTime = null, visible = true, clock = 0;
+  const turnSeconds = 32;
   const dark = {
-    sea: ['#40334f','#59476c','#755e89','#8c749f','#a895b8','#c2b2cd','#dccee2'],
-    land:['#716080','#9980aa','#b49ac2','#cfb9d8','#e2cedb','#eee0d9','#f4ebdc'],
-    coast:'#e8d1cf', ring:'#ba9bd3', pale:'#beafc6', gold:'#dfb68b', star:'#e6d7ed', mid:'#8e72a1'
+    sea:['#34494b','#476366','#597b7c','#719795','#88aba4','#a8c4b8','#c2d7c9'],
+    land:['#63766b','#90a58c','#abc39e','#c6d4a7','#d8d9b0','#e7dfbf','#f4edd3'],
+    coast:'#e5ddb5',ring:'#a8cbb2',pale:'#a5bcae',gold:'#e6bc82',star:'#e3ead9',mid:'#78978c'
   };
   const day = {
-    sea:['#b4a6c6','#a18bad','#8d739d','#7d648f','#775b88','#68547c','#5e4c72'],
-    land:['#8a7799','#796184','#685076','#61446c','#594366','#543f60','#4d3857'],
-    coast:'#614068', ring:'#816290', pale:'#826f91', gold:'#9c633c', star:'#735081', mid:'#a18bb0'
+    sea:['#a8bcb2','#91a99e','#829b8e','#708f80','#5f8270','#567562','#4b6858'],
+    land:['#829783','#738974','#627c67','#536e5a','#49654e','#3e5947','#354f3f'],
+    coast:'#395f4d',ring:'#64866e',pale:'#6e8b7b',gold:'#946b37',star:'#596d55',mid:'#8aa491'
   };
   function hash(x,y) {
     const n = Math.sin(x*93.7 + y*57.3)*43758.5453;
@@ -91,10 +92,10 @@
   function drawGlyph(x,y,char,row){
     context.drawImage(atlas,glyphIds[char]*sw,row*sh,sw,sh,x-2.15,y-3.1,4.3,6.2);
   }
-  function earth(){
-    orbit(false);
+  function earth(withOrbit=true){
+    if(withOrbit)orbit(false);
     // The far arc disappears behind the unlit side of the sphere.
-    context.fillStyle=document.documentElement.dataset.theme==='day'?'#e9e2f0':'#14111e';
+    context.fillStyle=document.documentElement.dataset.theme==='day'?'#e4eae0':'#111b1b';
     context.beginPath();context.arc(cx,cy,radius,0,tau);context.fill();
     for (const p of cells){
       const lon = p.lon+angle;
@@ -119,67 +120,115 @@
       if (p.edge && p.light>.18){row=land?13:5;char='+';}
       drawGlyph(p.x,p.y,char,row);
     }
-    orbit(true);
-    const [x,y] = projectOrbit(-.44+Math.sin(clock*.018)*.12);
-    spark(x,y,7,palette.gold);
-    spark(89,101,4,palette.star); spark(496,272,3,palette.pale);
-    if(mode==='about'){
-      context.fillStyle=palette.gold; context.font='12px monospace'; context.textAlign='center';
-      context.fillText('P R I T H V I',cx,cy+radius+47);
+    if(withOrbit){
+      orbit(true);
+      const phase=-.44+clock*tau/41;
+      const [x,y]=projectOrbit(phase);
+      if(Math.sin(phase)>=0||Math.hypot(x-cx,y-cy)>radius)spark(x,y,7,palette.gold);
     }
   }
-  // Draw each illustration as strokes, then sample their ink with ASCII glyphs.
-  const illustrations = new Map();
+
+  // Fixed geometry gets rasterized into type once for each theme.
+  const illustrations=new Map();
   function illustration(kind){
     const key=kind+document.documentElement.dataset.theme;
     if(illustrations.has(key))return illustrations.get(key);
-    const stencil=document.createElement('canvas');stencil.width=W;stencil.height=H;
-    const s=stencil.getContext('2d');s.strokeStyle='#fff';s.fillStyle='#fff';s.lineWidth=3.5;
-    function path(points,close=false){
-      s.beginPath();points.forEach(([x,y],i)=>i?s.lineTo(x,y):s.moveTo(x,y));if(close)s.closePath();s.stroke();
+    const stencil=document.createElement('canvas');
+    stencil.width=W;stencil.height=H;
+    const s=stencil.getContext('2d');
+    s.strokeStyle='#fff';s.lineWidth=2.5;
+    function path(points){
+      s.beginPath();points.forEach(([x,y],i)=>i?s.lineTo(x,y):s.moveTo(x,y));s.stroke();
     }
     if(kind==='projects'){
-      const iso=(x,y,z=0)=>[cx+.94*x-.63*y,cy+.33*x+.48*y-z];
-      const face=(coords)=>path(coords.map(p=>iso(...p)),true);
-      const line=(...coords)=>path(coords.map(p=>iso(...p)));
-      face([[-100,-100,18],[100,-100,18],[100,100,18],[-100,100,18]]);
-      face([[-100,100,18],[100,100,18],[100,100,-9],[-100,100,-9]]);
-      face([[100,-100,18],[100,100,18],[100,100,-9],[100,-100,-9]]);
-      for(let v=-80;v<=80;v+=20){
-        line([v,104,0],[v,120,0],[v,126,-14],[v,141,-14]);
-        line([104,v,0],[122,v,0],[128,v,-14],[144,v,-14]);
-        line([v,-102,6],[v,-125,6]);line([-102,v,7],[-125,v,7]);
+      // Families of traces separate into ridges like successive sensor readings.
+      for(let trace=0;trace<34;trace++){
+        const depth=trace/33,points=[];
+        for(let x=-1;x<=1.005;x+=.016){
+          const ridge=96*Math.exp(-((x-.15+depth*.48)**2/.105+(depth-.59)**2/.14));
+          const ripple=12*Math.sin(8*x+depth*5)*Math.exp(-2*x*x);
+          points.push([cx+x*158+(depth-.5)*80,cy+28+(depth-.5)*116+x*11-ridge-ripple]);
+        }
+        path(points);
       }
-      face([[-69,-63,23],[69,-63,23],[69,63,23],[-69,63,23]]);
-      line([-56,4,24],[-36,4,24],[-20,-19,24],[-3,31,24],[11,-32,24],[24,6,24],[52,6,24]);
     }else if(kind==='resume'){
-      path([[198,76],[329,76],[378,125],[378,370],[198,370]],true);
-      path([[329,76],[329,125],[378,125]]);
-      s.lineWidth=5;path([[220,153],[301,153]]);s.lineWidth=3;
-      for(const [y,w] of [[176,116],[190,94],[224,140],[241,127],[258,136],[295,132],[312,98]])path([[220,y],[220+w,y]]);
+      // Two sheets of an open field notebook with a gently curved spine.
+      function page(side){
+        s.beginPath();s.moveTo(cx,167);
+        s.bezierCurveTo(cx+24*side,138,cx+94*side,150,cx+128*side,132);
+        s.lineTo(cx+128*side,302);
+        s.bezierCurveTo(cx+100*side,323,cx+33*side,303,cx,337);s.closePath();s.stroke();
+        for(let i=0;i<11;i++){
+          const y=174+i*11,span=(i%4===2?72:101);
+          s.beginPath();s.moveTo(cx+13*side,y);
+          s.bezierCurveTo(cx+35*side,y-14,cx+74*side,y-8,cx+span*side,y-18);s.stroke();
+        }
+      }
+      page(-1);page(1);path([[cx-132,146],[cx-137,310],[cx-44,328],[cx,342],[cx+40,328],[cx+133,311],[cx+133,147]]);
     }else{
-      path([[131,206],[429,108],[329,333],[264,257],[235,301],[227,235]],true);
-      path([[227,235],[429,108],[264,257],[235,301]]);
-      s.setLineDash([5,9]);s.lineWidth=2.5;s.beginPath();s.moveTo(228,280);s.bezierCurveTo(147,394,94,290,152,295);s.bezierCurveTo(203,298,111,362,76,327);s.stroke();
+      // A receiving dish, from concentric parabolic ribs and a triangulated mount.
+      const dish=(u,v)=>{
+        const r=u*u+v*v,h=53*r+37*v;
+        return [297+.84*109*u-.54*h,249-.54*109*u-.84*h];
+      };
+      for(let ring=1;ring<=9;ring++){
+        const points=[];for(let i=0;i<=104;i++)points.push(dish(ring/9*Math.cos(i*tau/104),ring/9*Math.sin(i*tau/104)));
+        path(points);
+      }
+      for(let j=0;j<23;j++){
+        const points=[];for(let i=0;i<=22;i++)points.push(dish(i/22*Math.cos(j*tau/23),i/22*Math.sin(j*tau/23)));
+        path(points);
+      }
+      path([dish(-1,0),[243,155],dish(.92,-.3)]);path([[243,155],[239,148]]);
+      path([[295,249],[279,320],[316,320],[298,255],[314,285],[286,300],[310,313]]);
+      path([[257,323],[331,323]]);path([[266,328],[335,328]]);
     }
-    const data=s.getImageData(0,0,W,H).data;
+    const pixels=s.getImageData(0,0,W,H).data;
     const result=document.createElement('canvas');result.width=W*2;result.height=H*2;
-    const out=result.getContext('2d');out.scale(2,2);
-    out.font='bold 5.6px monospace';out.textAlign='center';out.textBaseline='middle';
-    for(let y=0;y<H;y+=4)for(let x=0;x<W;x+=3){
-      const alpha=data[(y*W+x)*4+3];if(alpha<12)continue;
-      const n=hash(x,y);out.fillStyle=n>.78?palette.gold:palette.land[Math.floor(n*6)];
-      out.fillText(':+x#@'[Math.min(4,Math.floor(n*5))],x,y);
+    const out=result.getContext('2d');out.scale(2,2);out.font='bold 4.7px monospace';
+    out.textAlign='center';out.textBaseline='middle';
+    for(let y=0;y<H;y+=3)for(let x=0;x<W;x+=2.6){
+      const alpha=pixels[(y*W+Math.floor(x))*4+3];if(alpha<15)continue;
+      const n=hash(x,y);
+      out.fillStyle=n>.95?palette.gold:palette.land[Math.min(6,Math.floor(n*4+alpha/100))];
+      out.fillText('.,:+x#@'[Math.min(6,Math.floor((alpha/255*.65+n*.35)*7))],x,y);
     }
     illustrations.set(key,result);return result;
   }
+  function earthrise(){
+    context.save();context.translate(126,52);context.scale(.54,.54);earth(false);context.restore();
+    const horizon=x=>245+(x-288)**2*.00076;
+    context.fillStyle=document.documentElement.dataset.theme==='day'?'#f1f0e9':'#0b100f';
+    context.beginPath();context.moveTo(55,431);
+    for(let x=55;x<=525;x+=3)context.lineTo(x,horizon(x));
+    context.lineTo(525,431);context.fill();
+    for(let line=0;line<18;line++)for(let x=56;x<525;x+=3.35){
+      const n=hash(x,line),fade=Math.sin(Math.PI*(x-55)/471);
+      if(n>fade*(1-line/19))continue;
+      const y=horizon(x)+line*2.5+Math.sin(x*.041+line*.38)*line*.53;
+      drawGlyph(x,y,line<2?'+':'.',line<2?12:Math.floor(1+n*4));
+    }
+    spark(163,124,3,palette.star);spark(393,82,3,palette.gold);
+  }
   function paint(){
-    if (!map) return;
+    if(!map)return;
     context.clearRect(0,0,W,H);
-    if (mode==='earth'||mode==='about') earth();
-    else {
-      context.drawImage(illustration(mode),0,0,W,H);
-      spark(120,125,4,palette.pale); spark(444,299,5,palette.gold);
+    if(mode==='earth'){earth();spark(89,101,4,palette.star);spark(496,272,3,palette.pale);return;}
+    if(mode==='about'){earthrise();return;}
+    context.drawImage(illustration(mode),0,0,W,H);
+    if(mode==='hello'){
+      const travel=(clock*.35)%1;
+      for(let j=0;j<3;j++){
+        const t=(travel+j/3)%1,r=13+56*t;
+        for(let i=0;i<28;i++){
+          const theta=-2.71+i*.038;
+          drawGlyph(239+Math.cos(theta)*r,148+Math.sin(theta)*r,'.',Math.floor(6*(1-t)));
+        }
+      }
+    }else{
+      const x=mode==='projects'?cx+Math.sin(clock*.4)*116:cx;
+      const y=mode==='projects'?cy+22:164;
+      spark(x,y,3+Math.round(Math.sin(clock)*1.3),palette.gold);
     }
   }
   function resize(){
@@ -189,11 +238,12 @@
   }
   function animate(now){
     raf=0;
-    if(!motion || !visible || document.hidden || !map || (mode!=='earth' && mode!=='about')){lastTime=null;return;}
+    if(!motion || !visible || document.hidden || !map){lastTime=null;return;}
     if(lastTime===null)lastTime=now;
-    if(now-lastTime>=85){
+    if(now-lastTime>=58){
       const delta=Math.min(.25,(now-lastTime)/1000);
-      if(!dragging){angle+=delta*.043;clock+=delta;}
+      clock+=delta;
+      if(!dragging)angle=(angle+tau*delta/turnSeconds)%tau;
       lastTime=now;paint();
     }
     raf=requestAnimationFrame(animate);
@@ -201,7 +251,7 @@
   function wake(){
     if(!raf && map && visible && !document.hidden && motion)raf=requestAnimationFrame(animate);
   }
-  const captions={projects:'a signal in the silicon',resume:'a life, on paper',hello:'a note in flight',about:'prithvi means earth'};
+  const captions={projects:'signal traces',resume:'field notes',hello:'listening',about:'earthrise'};
   function label(){caption.textContent=captions[mode] || (motion?'earth, slowly turning':'earth, at rest');}
   function setMode(next){mode=next||'earth';label();paint();wake();}
   frame.addEventListener('pointerdown',e=>{
@@ -210,7 +260,7 @@
   });
   frame.addEventListener('pointermove',e=>{
     if(dragging?.id!==e.pointerId)return;
-    angle=dragging.start-(e.clientX-dragging.x)/Math.max(120,frame.clientWidth)*4.2;paint();
+    angle=dragging.start-(e.clientX-dragging.x)/Math.max(1,frame.clientWidth)*tau;paint();
   });
   function release(){dragging=null;wake();}
   frame.addEventListener('pointerup',release);frame.addEventListener('pointercancel',release);

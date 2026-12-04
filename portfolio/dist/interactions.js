@@ -5,7 +5,26 @@
   const sound=document.getElementById('sound');
   const triggers=[...document.querySelectorAll('[data-card]')];
   let anchor=null, panel=null, pinned=false, closeTimer=0, restoring=false;
-  let audio=null, soundOn=false;
+  const music=document.getElementById('music');
+  const playerSlot=document.getElementById('music-frame');
+  function setMusic(open){
+    // Create the official player during the click so audio has a user gesture.
+    playerSlot.replaceChildren();
+    music.hidden=!open;
+    sound.setAttribute('aria-expanded',String(open));
+    sound.setAttribute('aria-label',open?'Stop Solar Eclipse':'Play Solar Eclipse by Drake and Don Toliver');
+    sound.querySelector('span').textContent=open?'sound on':'sound off';
+    if(!open)return;
+    const player=document.createElement('iframe');
+    player.title='Solar Eclipse — Drake & Don Toliver';
+    player.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';
+    player.referrerPolicy='strict-origin-when-cross-origin';
+    player.src='https://www.youtube-nocookie.com/embed/eJFi2TK5174?autoplay=1&playsinline=1&rel=0';
+    playerSlot.append(player);
+  }
+  sound.onclick=()=>setMusic(music.hidden);
+  document.getElementById('stop-music').onclick=()=>{setMusic(false);sound.focus();};
+  music.addEventListener('keydown',e=>{if(e.key==='Escape'){setMusic(false);sound.focus();}});
   function store(key,value){
     try{localStorage.setItem('prithvi.'+key,value);}catch{/* Preferences still apply to this visit. */}
   }
@@ -16,33 +35,11 @@
     theme.setAttribute('aria-pressed',day);
     motion.querySelector('span').textContent='motion '+root.dataset.motion;
     motion.setAttribute('aria-pressed',root.dataset.motion==='on');
-    sound.querySelector('span').textContent=soundOn?'sound on':'sound off';
-    sound.setAttribute('aria-pressed',soundOn);
-    document.querySelector('meta[name="theme-color"]').content=day?'#f1edf5':'#0b0b13';
+    document.querySelector('meta[name="theme-color"]').content=day?'#f1f0e9':'#0b100f';
     document.dispatchEvent(new CustomEvent('portfolio-settings'));
   }
-  function tone(pitch=392){
-    if(!soundOn||!audio||audio.state!=='running')return;
-    const note=audio.createOscillator(),gain=audio.createGain(),now=audio.currentTime;
-    note.type='sine';note.frequency.value=pitch;
-    gain.gain.setValueAtTime(.0001,now);
-    gain.gain.exponentialRampToValueAtTime(.027,now+.018);
-    gain.gain.exponentialRampToValueAtTime(.0001,now+.35);
-    note.connect(gain);gain.connect(audio.destination);note.start(now);note.stop(now+.36);
-    note.onended=()=>{note.disconnect();gain.disconnect();};
-  }
-  theme.onclick=()=>{root.dataset.theme=root.dataset.theme==='night'?'day':'night';store('theme',root.dataset.theme);settings();tone();};
-  motion.onclick=()=>{root.dataset.motion=root.dataset.motion==='on'?'off':'on';store('motion',root.dataset.motion);settings();tone(329.6);};
-  sound.onclick=async()=>{
-    if(soundOn){soundOn=false;}
-    else{
-      try{
-        const Context=window.AudioContext||window.webkitAudioContext;
-        audio??=new Context();await audio.resume();soundOn=true;tone(493.88);
-      }catch{sound.title='Audio playback is unavailable in this browser.';}
-    }
-    settings();
-  };
+  theme.onclick=()=>{root.dataset.theme=root.dataset.theme==='night'?'day':'night';store('theme',root.dataset.theme);settings();};
+  motion.onclick=()=>{root.dataset.motion=root.dataset.motion==='on'?'off':'on';store('motion',root.dataset.motion);settings();};
   matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',e=>{
     let saved=null;try{saved=localStorage.getItem('prithvi.motion');}catch{}
     if(!saved){root.dataset.motion=e.matches?'off':'on';settings();}
@@ -70,7 +67,6 @@
     close();anchor=trigger;panel=document.getElementById(trigger.dataset.card);
     pinned=pin;panel.hidden=false;anchor.setAttribute('aria-expanded','true');position();
     document.dispatchEvent(new CustomEvent('portfolio-card',{detail:trigger.dataset.card}));
-    tone({about:329.63,projects:392,resume:440,hello:523.25}[trigger.dataset.card]);
   }
   function scheduleClose(){
     clearTimeout(closeTimer);

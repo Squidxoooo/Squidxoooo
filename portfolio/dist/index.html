@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#0c0c16">
+  <meta name="theme-color" content="#0b100f">
   <title>Prithvi Singh Kshatriya · Applied AI & Machine Learning</title>
   <meta name="description" content="Prithvi Singh Kshatriya’s personal corner of the internet. Explore BurnIn AI, CiteFlow, and HackMatch in an interactive ASCII world.">
   <link rel="icon" href="./assets/star.svg" type="image/svg+xml">
@@ -12,6 +12,7 @@
   <script src="./preferences.js"></script>
 </head>
 <body>
+  <canvas id="sky" aria-hidden="true"></canvas>
   <header class="mast">
     <a class="wordmark" href="./" aria-label="Prithvi, home">
       <img src="./assets/star.svg" width="26" height="26" alt="">prithvi<span class="logodot">.</span>
@@ -19,17 +20,20 @@
     <nav class="settings" aria-label="Display and sound">
       <button type="button" id="theme" aria-label="Day theme" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16.5 12.3A7.2 7.2 0 0 1 7.7 3.5a7.1 7.1 0 1 0 8.8 8.8Z"/></svg><span>night</span></button>
       <i>/</i>
-      <button type="button" id="sound" aria-label="Sound" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 9v2m4-5v8m4-11v14m4-11v8m4-5v2"/></svg><span>sound off</span></button>
+      <button type="button" id="sound" aria-label="Play Solar Eclipse by Drake and Don Toliver" aria-controls="music" aria-expanded="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 9v2m4-5v8m4-11v14m4-11v8m4-5v2"/></svg><span>sound off</span></button>
       <i>/</i>
       <button type="button" id="motion" aria-label="Motion" aria-pressed="true"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M1 10c2-6 4-6 7 0s5 6 7 0c1-2 2-4 4-4"/></svg><span>motion on</span></button>
     </nav>
   </header>
+  <aside id="music" class="music-panel" aria-label="Music player" hidden>
+    <div class="music-title"><span>Solar Eclipse <small>Drake &amp; Don Toliver</small></span><button id="stop-music" type="button" aria-label="Stop music and close player">×</button></div>
+    <div id="music-frame"></div>
+    <a href="https://www.youtube.com/watch?v=eJFi2TK5174" target="_blank" rel="noopener">Listen on YouTube</a>
+  </aside>
   <main class="stage" aria-label="Introduction">
     <section class="intro">
       <p class="field"><span aria-hidden="true"></span>Applied AI &amp; machine learning</p>
-      <h1>hi, i’m <button class="word name" data-card="about" aria-controls="about" aria-expanded="false">prithvi</button>.</h1>
-      <p class="bio">I build things that learn from data. Explore <button class="word" data-card="projects" aria-controls="projects" aria-expanded="false">my projects</button>, read <a class="word" href="./resume.html" data-card="resume" aria-controls="resume" aria-expanded="false">my résumé</a>, or just <button class="word" data-card="hello" aria-controls="hello" aria-expanded="false">say hello</button>.</p>
-      <p class="guide"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 2 3 14 3.5-5 5.5-2Z"/></svg><span class="pointer-guide">Try hovering over the underlined words</span><span class="touch-guide">Tap the underlined words to explore</span></p>
+      <h1 class="bio">hi, i’m <button class="word name" data-card="about" aria-controls="about" aria-expanded="false">prithvi</button>. I build things that learn from data. Explore <button class="word" data-card="projects" aria-controls="projects" aria-expanded="false">my projects</button>, read <a class="word" href="./resume.html" data-card="resume" aria-controls="resume" aria-expanded="false">my résumé</a>, or just <button class="word" data-card="hello" aria-controls="hello" aria-expanded="false">say hello</button>.</h1>
     </section>
     <figure class="art" id="art">
       <div class="art-frame" id="art-frame" tabindex="0" role="group" aria-label="ASCII Earth. Drag or use the left and right arrow keys to rotate the globe.">
@@ -40,15 +44,16 @@
     </figure>
   </main>
   <footer class="foot">
+    <details class="visits" id="visits">
+      <summary><span class="live-dot"></span><span id="visit-summary">Recent visits</span></summary>
+      <section aria-label="Recent visits"><h2>Here lately</h2><ul id="visit-list"></ul><p id="visit-note" role="status">Loading recent visits…</p><button type="button" id="share-city" hidden>Share my nearest city</button><button type="button" id="hide-city" hidden>Hide my location</button><small>Approximate network location · active within 2 min</small></section>
+    </details>
     <span class="signature">© 2026 Prithvi Singh Kshatriya</span>
     <nav aria-label="Find Prithvi"><a href="https://github.com/Squidxoooo">GitHub</a><i>/</i><a href="https://www.linkedin.com/in/prithvi-singh-kshatriya-4ba345390/">LinkedIn</a><i>/</i><a href="mailto:kshatriyaprithvi40@gmail.com">Email</a></nav>
   </footer>
   <div class="cards">
     <section class="card" id="about" aria-labelledby="about-title" hidden>
-      <div class="card-head"><h2 id="about-title">Behind the name</h2><button type="button" data-close aria-label="Close about">×</button></div>
-      <p class="card-name">Prithvi Singh Kshatriya</p>
-      <p>Prithvi means Earth. This little planet is my way of signing the page.</p>
-      <a class="card-link" href="https://github.com/Squidxoooo">@Squidxoooo on GitHub</a>
+      <div class="name-card"><a id="about-title" href="https://github.com/Squidxoooo">Prithvi Singh Kshatriya</a><button type="button" data-close aria-label="Close name">×</button></div>
     </section>
     <section class="card projects" id="projects" aria-labelledby="projects-title" hidden>
       <div class="card-head"><h2 id="projects-title">Selected projects</h2><button type="button" data-close aria-label="Close projects">×</button></div>
@@ -71,5 +76,7 @@
   <noscript><p class="no-js"><a href="https://github.com/Squidxoooo/SIH26170-BurnIn-AI">BurnIn AI</a> · <a href="https://github.com/Squidxoooo/citeflow">CiteFlow</a> · <a href="https://github.com/Squidxoooo/HackMatch">HackMatch</a></p></noscript>
   <script src="./globe.js" defer></script>
   <script src="./interactions.js" defer></script>
+  <script src="./sky.js" defer></script>
+  <script src="./visits.js" defer></script>
 </body>
 </html>
