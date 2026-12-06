@@ -79,6 +79,61 @@ export async function visitorActivity(request,env,cities){
   catch{return json({error:'Visitor activity is temporarily unavailable'},503);}
 }
 
+// Each line may carry the place explicitly included at signing. Browser IDs stay private.
+export async function guestbook(request, env) {
+  if (!['GET', 'POST'].includes(request.method)) {
+    return new Response(null, {status:405, headers:{Allow:'GET, POST'}});
+  }
+  const now = Math.floor(Date.now() / 1000);
+  const recent = env.DB.prepare(
+    'SELECT name, message, place, created FROM guest_lines ORDER BY created DESC, rowid DESC LIMIT 3'
+  ).bind();
+  try {
+    if (request.method === 'GET') {
+      const [list] = await env.DB.batch([recent]);
+      return json({lines:list.results, now});
+    }
+    if (request.headers.get('origin') !== new URL(request.url).origin) return json({error:'Origin mismatch'},403);
+    if (!request.headers.get('content-type')?.startsWith('application/json')) return json({error:'Send JSON'},415);
+    const raw = await request.text();
+    if (raw.length > 2400) return json({error:'This note is too long.'},413);
+    let input;
+    try { input = JSON.parse(raw); } catch { return json({error:'Invalid note.'},400); }
+    if (!input || typeof input.id !== 'string' || !uuid.test(input.id) ||
+        typeof input.writer !== 'string' || !uuid.test(input.writer) ||
+        typeof input.message !== 'string' || typeof input.name !== 'string') {
+      return json({error:'Invalid note.'},400);
+    }
+    const clean = value => value.normalize('NFC').trim().replace(/\s+/gu, ' ');
+    const message = clean(input.message), name = clean(input.name);
+    if (!message || message.length > 160 || name.length > 32 || /[\u0000-\u001f\u007f]/u.test(name + message)) {
+      return json({error:'Use up to 160 characters for the line and 32 for the name.'},400);
+    }
+
+    const includePlace = input.visit !== undefined || input.place !== undefined;
+    if (includePlace && (typeof input.visit !== 'string' || !uuid.test(input.visit) ||
+        typeof input.place !== 'string' || input.place.length > 120)) {
+      return json({error:'Invalid visit location.'},400);
+    }
+    // Copy only the matching public place on the signing visitor's recent visit.
+    // One transaction handles simultaneous submissions and repeat clicks.
+    const insert = env.DB.prepare(`INSERT INTO guest_lines (id, writer, name, message, created, place)
+      SELECT ?, ?, ?, ?, ?, (SELECT place FROM visits
+        WHERE session = ? AND place = ? AND source != 'hidden' AND last_seen >= ?)
+      WHERE NOT EXISTS (SELECT 1 FROM guest_lines WHERE writer = ? AND created > ?)
+        AND (SELECT COUNT(*) FROM guest_lines WHERE created > ?) < 30
+      ON CONFLICT(id) DO NOTHING`).bind(input.id, input.writer, name, message, now, input.visit ?? null, input.place ?? null,
+        now - ACTIVE_SECONDS, input.writer, now - 600, now - 60);
+    const receipt = env.DB.prepare('SELECT name, message FROM guest_lines WHERE id = ? AND writer = ?').bind(input.id, input.writer);
+    const [, saved, list] = await env.DB.batch([insert, receipt, recent]);
+    if (!saved.results.length) return json({error:'Give it a little time before posting another line. Try again in ten minutes.'},429);
+    if (saved.results[0].message !== message || saved.results[0].name !== name) return json({error:'Please submit this as a new note.'},409);
+    return json({lines:list.results, now},200);
+  } catch {
+    return json({error:'The guestbook is unavailable. Please try again.'},503);
+  }
+}
+
 // Decode only the base64 blocks touched by the browser's byte-range request.
 function audioResponse(asset,request,headers){
   const size=asset.size;
@@ -115,6 +170,7 @@ export function createSite(assets){
   return {
     async fetch(request,env){
       const path=new URL(request.url).pathname;
+      if(path==='/api/guestbook')return guestbook(request,env);
       if(path==='/api/visits'){
         cities??=JSON.parse(assets['/assets/cities.json'].body);
         return visitorActivity(request,env,cities);

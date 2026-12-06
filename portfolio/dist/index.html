@@ -43,10 +43,28 @@
   <footer class="foot">
     <details class="visits" id="visits">
       <summary><span class="live-dot"></span><span id="visit-summary">Recent visits</span><span id="visit-latest" hidden></span></summary>
-      <section aria-label="Visitor locations">
+      <section id="visit-card" aria-label="Visits and guestbook">
         <div class="visits-head"><h2>Here lately</h2><button type="button" id="close-visits" aria-label="Close recent visits">×</button></div>
         <ul id="visit-list"></ul>
         <p id="no-visits" hidden>No shared locations in the past day.</p>
+        <div class="guestbook">
+          <h3>Guestbook</h3>
+          <ul id="guest-lines" aria-label="Recent guestbook notes"></ul>
+          <p id="guest-empty" hidden>No notes yet.</p>
+          <details id="guest-compose">
+            <summary>Leave a line <span aria-hidden="true">↗</span></summary>
+            <form id="guest-form">
+              <label for="guest-text">Your line</label>
+              <textarea id="guest-text" name="message" rows="2" required maxlength="160" aria-describedby="guest-count"></textarea>
+              <span id="guest-count">0 / 160</span>
+              <label for="guest-name">Name (optional)</label>
+              <input id="guest-name" name="name" autocomplete="nickname" maxlength="32">
+              <label id="guest-place-option" hidden><input type="checkbox" id="guest-include-place" checked> <span id="guest-place-label"></span></label>
+              <button type="submit">Post publicly <span aria-hidden="true">↗</span></button>
+            </form>
+          </details>
+          <p id="guest-status" role="status"></p>
+        </div>
         <details class="location-options">
           <summary>Your location</summary>
           <p id="my-place">Checking this visit…</p>
@@ -98,5 +116,6 @@
   <script src="./interactions.js" defer></script>
   <script src="./sky.js" defer></script>
   <script src="./visits.js" defer></script>
+  <script src="./guestbook.js" defer></script>
 </body>
 </html>

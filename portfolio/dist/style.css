@@ -52,7 +52,7 @@ h1{font-weight:400;margin:0}
 .art-frame.ready .earth-still{visibility:hidden}
 .art figcaption{font-size:.75rem;letter-spacing:.045em;color:var(--muted);display:flex;align-items:center;justify-content:center;gap:.85rem;font-style:italic;margin-top:.4rem}
 .caption-rule{width:1.3rem;height:1px;background:var(--line)}
-.foot{min-height:4.6rem;border-top:1px solid var(--line);font-size:.75rem;color:var(--faint)}
+.foot{position:relative;min-height:4.6rem;border-top:1px solid var(--line);font-size:.75rem;color:var(--faint)}
 .foot nav{color:var(--muted)}
 .foot a{text-decoration:none;padding:.65rem 0}
 .card{position:fixed;z-index:5;width:min(21rem,calc(100vw - 2rem));padding:1.15rem 1.2rem;color:var(--body);background:var(--panel);border:1px solid var(--keyline);border-radius:.55rem;box-shadow:0 14px 52px var(--cast);max-height:calc(100dvh - 2rem);overflow:auto}
@@ -98,7 +98,7 @@ h1{font-weight:400;margin:0}
 .name-card{display:flex;gap:.75rem;align-items:center;justify-content:space-between}
 .name-card a{font:400 .83rem var(--mono);text-decoration:none}
 .name-card button{font:1.15rem var(--mono);color:var(--muted);padding:.25rem}
-.visits{position:relative;z-index:3;font:400 .75rem/1.5 var(--mono);color:var(--muted)}
+.visits{position:static;z-index:3;font:400 .75rem/1.5 var(--mono);color:var(--muted)}
 .visits>summary{cursor:pointer;list-style:none;padding:.65rem 0;display:flex;align-items:center;gap:.5rem}
 .visits>summary::-webkit-details-marker{display:none}
 .live-dot{width:.36rem;height:.36rem;border-radius:50%;background:var(--faint)}
@@ -162,11 +162,29 @@ h1{font-weight:400;margin:0}
 .visits>summary {max-width:min(80vw,24rem)}
 .visits li span {overflow-wrap:anywhere}
 @media(max-width:58rem){#visit-latest{max-width:11rem}}
-/* The popover fits completely to the left of the centered 69.375rem stage. */
-@media(min-width:116rem){
-  .visits section {position:absolute;bottom:100%;left:0;margin:0 0 .3rem}
-}
-@media(max-width:115.999rem){
-  .foot:has(.visits[open]) {align-items:flex-start;padding-block:.65rem}
-  .foot:has(.visits[open]) .signature,.foot:has(.visits[open]) nav {padding-block:.65rem}
-}
+/* The card sits above the footer rule; the stage makes room when it shares a column. */
+#visit-card { position:absolute; left:0; bottom:calc(100% + .55rem); margin:0 }
+.stage { padding-block-end:max(3.8rem, var(--visit-room, 0px)) }
+@media(max-width:760px){ .stage { padding-block-end:max(1rem, var(--visit-room, 0px)) } }
+
+.guestbook { margin:.65rem 0 0; padding-top:.65rem; border-top:1px solid var(--line) }
+.guestbook h3 { margin:0; color:var(--muted); font:400 .7rem/1.4 var(--mono); text-transform:uppercase; letter-spacing:.1em }
+.guestbook #guest-lines { margin:.35rem 0 }
+.guestbook #guest-lines:empty { margin:0 }
+.guestbook #guest-lines li { display:block; padding:.3rem 0; overflow-wrap:anywhere }
+.guestbook blockquote { margin:0; color:var(--ink); font:italic 1.15rem/1.25 var(--serif) }
+.guestbook .attribution,.guestbook #guest-count { color:var(--muted); font:.68rem/1.5 var(--mono) }
+.guestbook #guest-empty,.guestbook #guest-status { font-size:.72rem; color:var(--muted) }
+.guestbook #guest-status:empty { display:none }
+#guest-compose>summary { display:list-item; list-style:none; cursor:pointer; color:var(--link); width:fit-content; padding:.4rem 0; font-style:italic }
+#guest-compose>summary::-webkit-details-marker { display:none }
+#guest-compose>summary:hover { text-decoration:underline }
+#guest-form { display:grid; gap:.3rem }
+#guest-form label { font-size:.72rem; color:var(--muted) }
+#guest-form :is(textarea,input:not([type=checkbox])) { width:100%; min-width:0; background:var(--bg); color:var(--ink); border:1px solid var(--keyline); border-radius:.25rem; padding:.45rem; font:.85rem/1.4 var(--mono) }
+#guest-form textarea { resize:vertical; min-height:3.2rem; max-height:8rem }
+#guest-count { text-align:right }
+#guest-form button { justify-self:start }
+#guest-form button:disabled { opacity:.55; cursor:wait }
+#guest-place-option:not([hidden]) { display:flex; align-items:baseline; gap:.4rem; padding-block:.25rem }
+#guest-include-place { margin:0; accent-color:var(--accent) }

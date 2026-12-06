@@ -23,7 +23,12 @@
     note.textContent = text;
     note.hidden = !text;
   }
+  function setGuestPlace(place) {
+    panel.sharedVisit = place ? {session, place} : null;
+    document.dispatchEvent(new Event('portfolio-visit-place'));
+  }
   function choose(value) {
+    setGuestPlace(null);
     selection = value;
     save('place', value);
     preference++;
@@ -90,6 +95,7 @@
   }
   function render(data) {
     lastVisit = data;
+    setGuestPlace(selection === 'hidden' ? null : data.ownPlace);
     summary.textContent = data.active + ' here';
     panel.dataset.live = String(data.active > 0);
     displayOwnPlace();
@@ -133,6 +139,7 @@
     } catch {
       if (version === preference) {
         lastVisit = null;
+        setGuestPlace(null);
         summary.textContent = 'Recent visits';
         latest.hidden = true;
         panel.dataset.live = 'false';
@@ -235,8 +242,20 @@
     estimate = null; save('estimate', 'null'); locateNetwork();
   };
   network.onclick = () => { stopLocationRequest(); setForm(false); choose('auto'); };
-  // Only hover-open the side panel when the left margin can contain it.
-  // In a narrow viewport a click or key opens an in-flow footer disclosure.
+  // Reserve vertical space only when the card shares a column with the artwork or intro.
+  const card = byId('visit-card'), stage = document.querySelector('.stage');
+  function fitCard() {
+    if (!panel.open) { stage.style.removeProperty('--visit-room'); return; }
+    const bounds = card.getBoundingClientRect();
+    const sharesColumn = [...stage.children].some(child => {
+      const item = child.getBoundingClientRect();
+      return bounds.left < item.right && bounds.right > item.left;
+    });
+    stage.style.setProperty('--visit-room', sharesColumn ? Math.ceil(bounds.height + 24) + 'px' : '0px');
+  }
+  if ('ResizeObserver' in window) new ResizeObserver(fitCard).observe(card);
+  window.addEventListener('resize', fitCard);
+  // Hover only in the outer gutter. Click, tap and keyboard work at all widths.
   const sideHover = window.matchMedia?.('(min-width: 116rem) and (hover: hover) and (pointer: fine)');
   let hoverOpen = false, leaveTimer;
   panel.addEventListener('pointerenter', e => {
@@ -255,8 +274,13 @@
   });
   panel.addEventListener('toggle', e => {
     if (e.target !== panel) return;
-    if (panel.open) refresh(true);
-    else hoverOpen = false;
+    fitCard();
+    if (panel.open) {
+      refresh(true);
+      if (!hoverOpen && toggle.getBoundingClientRect().bottom > window.innerHeight) {
+        toggle.scrollIntoView?.({block:'nearest'});
+      }
+    } else hoverOpen = false;
   });
   byId('close-visits').onclick = () => { panel.open = false; toggle.focus(); };
   document.addEventListener('pointerdown', e => { if (!panel.contains(e.target)) panel.open = false; });
