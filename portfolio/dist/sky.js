@@ -6,7 +6,8 @@
   const bright=[[.06,.46],[.14,.63],[.23,.44],[.33,.50],[.45,.31],[.55,.39],[.68,.17],[.79,.23]];
   const stars=[],dust=[];
   const intro=document.querySelector('.intro');
-  let meteor=null, nextMeteor=2.8;
+  const meteors=[];
+  let nextMeteor=.35, lane=Math.floor(Math.random()*5), clusterWidth=0, clusterHeight=0;
   const arriving=document.documentElement.dataset.arrival==='on';
   let seed=17431,frame=0,last=0,time=0,lastBurst=-5,width=0,height=0,mouse=null;
   const random=()=>((seed=(seed*1664525+1013904223)>>>0)/4294967296);
@@ -18,7 +19,9 @@
   function resize(){
     const r=sky.getBoundingClientRect(),scale=Math.min(2,devicePixelRatio||1);
     width=r.width;height=r.height;sky.width=Math.round(width*scale);sky.height=Math.round(height*scale);
-    meteor=null;
+    clusterWidth=width<=760?Math.min(width*.95,470):Math.min(width*.54,690);
+    clusterHeight=Math.min(height,width<=760?160:330);
+    meteors.length=0;
     ctx.setTransform(scale,0,0,scale,0,0);draw();
   }
   function moving(){return document.documentElement.dataset.motion==='on'&&!document.hidden;}
@@ -28,21 +31,21 @@
     ctx.fillStyle=g;ctx.fillRect(x-5*r,y-5*r,10*r,10*r);
   }
   function launchMeteor(){
-    // Keep the whole flight in the negative space above the introduction.
-    const skyTop=sky.getBoundingClientRect().top;
-    const clearHeight=Math.min(height,intro.getBoundingClientRect().top-skyTop-12);
-    if(clearHeight<48||width<80){nextMeteor=time+4;return;}
-    const startX=width*(.12+random()*.44);
-    const startY=clearHeight*(.18+random()*.28);
-    const travelX=Math.min(width*.33,110+random()*55);
-    const travelY=Math.min(travelX*(.32+random()*.21),clearHeight*.37);
-    meteor={startX,startY,travelX,travelY,born:time,life:1.65+random()*.55};
-    nextMeteor=time+meteor.life+3.6+random()*2.8;
+    const clearHeight=Math.min(height,intro.getBoundingClientRect().top-sky.getBoundingClientRect().top-10);
+    if(clearHeight<26||width<64){nextMeteor=time+.6;return;}
+    // Advance across the sky between launches so consecutive trails don't bunch up.
+    lane=(lane+(Math.random()<.5?2:3))%5;
+    const centerX=width*(lane+.2+Math.random()*.6)/5;
+    const reach=Math.min(54+Math.random()*110,width*.26,centerX*1.8,(width-centerX)*1.8);
+    const travelX=reach*(Math.random()<.48?-1:1);
+    const travelY=Math.min(reach*(.19+Math.random()*.41),clearHeight*.56);
+    const startY=4+Math.random()*Math.max(0,clearHeight-travelY-10);
+    meteors.push({startX:centerX-travelX/2,startY,travelX,travelY,born:time,
+      life:2.05+Math.random()*.7,brightness:.48+Math.random()*.35});
+    nextMeteor=time+1.1+Math.random()*.5;
   }
-  function drawMeteor(day){
-    if(!meteor)return;
+  function drawMeteor(meteor,day){
     const progress=(time-meteor.born)/meteor.life;
-    if(progress>=1){meteor=null;return;}
     const {startX,startY,travelX,travelY}=meteor;
     const x=startX+travelX*progress,y=startY+travelY*progress;
     // Fade both ends of the flight. A few discrete grains follow the fine tail.
@@ -52,7 +55,7 @@
     tail.addColorStop(0,'rgba('+ink+',0)');
     tail.addColorStop(1,'rgba('+ink+',.63)');
     ctx.save();
-    ctx.globalAlpha=Math.sin(progress*Math.PI)**.85;
+    ctx.globalAlpha=meteor.brightness*Math.sin(progress*Math.PI)**.85;
     ctx.strokeStyle=tail;ctx.lineWidth=.9;
     ctx.beginPath();ctx.moveTo(x-travelX*trail,y-travelY*trail);ctx.lineTo(x,y);ctx.stroke();
     ctx.fillStyle=day?'#78623c':'#ecd5a6';
@@ -70,7 +73,7 @@
     const day=document.documentElement.dataset.theme==='day';
     const accent=day?'#507660':'#c2ddc9',gold=day?'#9b723c':'#f0d19d';
     for(const s of stars){
-      const homeX=s.x*width,homeY=s.y*height;
+      const homeX=s.x*clusterWidth,homeY=s.y*clusterHeight;
       const dx=mouse?homeX-mouse.x:0,dy=mouse?homeY-mouse.y:0;
       const distance=Math.hypot(dx,dy),near=mouse?Math.max(0,1-distance/94):0;
       const scatter=near*near*23/Math.max(1,distance);
@@ -88,7 +91,7 @@
       if(s.size>=2){ctx.fillRect(x-size*1.55,y-.45,size*3.1,.9);ctx.fillRect(x-.45,y-size*1.55,.9,size*3.1);}
     }
     ctx.globalAlpha=1;
-    drawMeteor(day);
+    for(const meteor of meteors)drawMeteor(meteor,day);
     for(const p of dust){
       const age=time-p.born,t=age/p.life;
       const x=p.x+p.vx*age,y=p.y+p.vy*age+7*age*age;
@@ -106,13 +109,14 @@
     if(now-last>=40){
       time+=Math.min((now-last)/1000,.15);last=now;
       for(let i=dust.length-1;i>=0;i--)if(time-dust[i].born>=dust[i].life)dust.splice(i,1);
-      if(!meteor&&time>=nextMeteor)launchMeteor();
+      for(let i=meteors.length-1;i>=0;i--)if(time-meteors[i].born>=meteors[i].life)meteors.splice(i,1);
+      if(time>=nextMeteor)launchMeteor();
       draw();
     }
     frame=requestAnimationFrame(tick);
   }
   function wake(){
-    if(!moving()){if(frame)cancelAnimationFrame(frame);frame=0;last=0;dust.length=0;mouse=null;meteor=null;nextMeteor=time+2.8;draw();}
+    if(!moving()){if(frame)cancelAnimationFrame(frame);frame=0;last=0;dust.length=0;mouse=null;meteors.length=0;nextMeteor=time+.35;draw();}
     else if(!frame){last=0;frame=requestAnimationFrame(tick);}
   }
   function interact(e){
@@ -122,10 +126,10 @@
     mouse={x,y};
     if(time-lastBurst<.32 || dust.length>24)return;
     lastBurst=time;
-    const nearby=stars.filter(s=>Math.hypot(s.x*width-x,s.y*height-y)<95);
+    const nearby=stars.filter(s=>Math.hypot(s.x*clusterWidth-x,s.y*clusterHeight-y)<95);
     for(let i=0;i<Math.min(4,nearby.length);i++){
       const star=nearby[Math.floor(random()*nearby.length)];
-      dust.push({x:star.x*width,y:star.y*height,vx:8+random()*20,vy:5+random()*10,life:1.5+random()*1.2,born:time});
+      dust.push({x:star.x*clusterWidth,y:star.y*clusterHeight,vx:8+random()*20,vy:5+random()*10,life:1.5+random()*1.2,born:time});
     }
   }
   window.addEventListener('pointermove',interact,{passive:true});

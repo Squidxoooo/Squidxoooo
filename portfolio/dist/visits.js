@@ -3,6 +3,7 @@
   const panel = byId('visits'), summary = byId('visit-summary'), list = byId('visit-list');
   const own = byId('my-place'), note = byId('visit-note'), empty = byId('no-visits');
   const device = byId('share-city'), edit = byId('edit-city'), hide = byId('hide-city'), network = byId('network-city');
+  const latest = byId('visit-latest'), toggle = panel.querySelector('summary');
   const form = byId('city-form'), cityName = byId('city-name'), countryCode = byId('city-country');
 
   function load(key) { try { return sessionStorage.getItem('visits.' + key); } catch { return null; } }
@@ -35,6 +36,15 @@
     message('');
     refresh(true);
   }
+  async function edgeCountry() {
+    // Cloudflare exposes a country on the portfolio's own origin. Retain only that field.
+    try {
+      const res = await fetch('./cdn-cgi/trace', {cache:'no-store', signal:AbortSignal.timeout(3000)});
+      if (!res.ok || !res.headers.get('content-type')?.startsWith('text/plain')) return null;
+      const country = (await res.text()).match(/^loc=([A-Z]{2})\r?$/m)?.[1];
+      return country && !['XX','T1'].includes(country) ? {country} : null;
+    } catch { return null; }
+  }
   async function locateNetwork() {
     if (selection !== 'auto' || lookup || estimate?.nextAttempt > Date.now()) return;
     lookup = true;
@@ -53,11 +63,12 @@
         if (locality(city)) place.city = locality(city);
         else if (locality(stateProv)) place.region = locality(stateProv);
       }
-    } catch { /* A visit still counts if the public lookup is unavailable. */ }
+    } catch { /* The same-origin country lookup can still work. */ }
     finally {
+      if (!place && selection === 'auto' && preference === version) place = await edgeCountry();
       lookup = false;
       if (selection === 'auto' && preference === version) {
-        estimate = {place, nextAttempt:Date.now() + (place ? 3600000 : 120000)};
+        estimate = {place, nextAttempt:Date.now() + (place?.city || place?.region ? 3600000 : 120000)};
         save('estimate', JSON.stringify(estimate));
         if (place) refresh(true);
         else displayOwnPlace();
@@ -71,6 +82,7 @@
   }
   function displayOwnPlace() {
     if (!lastVisit) return;
+    byId('retry-estimate').hidden = selection !== 'auto' || lookup || !estimate || !!estimate.place || lastVisit.mine !== 'unknown';
     if (lastVisit.ownPlace) own.textContent = lastVisit.ownPlace + ' · ' + labels[lastVisit.mine];
     else if (lastVisit.mine === 'hidden') own.textContent = 'Location hidden';
     else if (lookup) own.textContent = 'Checking network location…';
@@ -81,11 +93,18 @@
     summary.textContent = data.active + ' here';
     panel.dataset.live = String(data.active > 0);
     displayOwnPlace();
+    const newest = data.recent[0];
+    latest.hidden = !newest;
+    latest.textContent = newest ? '· last from ' + newest.place + ', ' + age(data.now - newest.last_seen) : '';
     list.replaceChildren();
-    for (const item of data.recent.filter(row => !row.is_mine).slice(0,5)) {
+    const recent = data.recent.slice(0,5);
+    if (data.mine === 'unknown') {
+      recent.unshift({place:'Location unlisted', is_mine:true, last_seen:data.now});
+    }
+    for (const item of recent.slice(0,5)) {
       const row = document.createElement('li'), name = document.createElement('span'), time = document.createElement('time');
       const area = item.source === 'region' || item.source === 'country' ? ' · ' + item.source : '';
-      name.textContent = (item.source === 'nearby' ? 'Near ' : '') + item.place + area;
+      name.textContent = (item.source === 'nearby' ? 'Near ' : '') + item.place + area + (item.is_mine ? ' · you' : '');
       time.dateTime = new Date(item.last_seen * 1000).toISOString();
       time.textContent = age(data.now - item.last_seen);
       row.append(name, time); list.append(row);
@@ -119,6 +138,7 @@
       if (version === preference) {
         lastVisit = null;
         summary.textContent = 'Recent visits';
+        latest.hidden = true;
         panel.dataset.live = 'false';
         own.textContent = 'Visitor service unavailable. Retrying…';
         list.replaceChildren();
@@ -215,8 +235,34 @@
     estimate = null; save('estimate', 'null');
     choose('hidden');
   };
+  byId('retry-estimate').onclick = () => {
+    estimate = null; save('estimate', 'null'); locateNetwork();
+  };
   network.onclick = () => { stopLocationRequest(); setForm(false); choose('auto'); };
-  panel.addEventListener('toggle', () => { if (panel.open) refresh(); });
+  // Only hover-open the side panel when the left margin can contain it.
+  // In a narrow viewport a click or key opens an in-flow footer disclosure.
+  const sideHover = window.matchMedia?.('(min-width: 116rem) and (hover: hover) and (pointer: fine)');
+  let hoverOpen = false, leaveTimer;
+  panel.addEventListener('pointerenter', e => {
+    clearTimeout(leaveTimer);
+    if (sideHover?.matches && e.pointerType === 'mouse' && !panel.open) {
+      hoverOpen = true; panel.open = true;
+    }
+  });
+  panel.addEventListener('pointerleave', () => {
+    if (hoverOpen) leaveTimer = setTimeout(() => {
+      if (hoverOpen && !panel.contains(document.activeElement)) panel.open = false;
+    }, 180);
+  });
+  toggle.addEventListener('click', e => {
+    if (hoverOpen) { e.preventDefault(); hoverOpen = false; }
+  });
+  panel.addEventListener('toggle', e => {
+    if (e.target !== panel) return;
+    if (panel.open) refresh(true);
+    else hoverOpen = false;
+  });
+  byId('close-visits').onclick = () => { panel.open = false; toggle.focus(); };
   document.addEventListener('pointerdown', e => { if (!panel.contains(e.target)) panel.open = false; });
   panel.addEventListener('keydown', e => {
     if (e.key === 'Escape') {

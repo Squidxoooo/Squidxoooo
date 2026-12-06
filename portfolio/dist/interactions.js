@@ -4,7 +4,7 @@
   const motion=document.getElementById('motion');
   const sound=document.getElementById('sound');
   const triggers=[...document.querySelectorAll('[data-card]')];
-  let anchor=null, panel=null, pinned=false, closeTimer=0, restoring=false;
+  let anchor=null, panel=null, closeTimer=0, restoring=false;
   const track=document.getElementById('soundtrack');
   const musicStatus=document.getElementById('music-status');
   let requested=false,generation=0;
@@ -73,32 +73,28 @@
     if(!panel)return;
     const previous=anchor;
     panel.hidden=true;previous.setAttribute('aria-expanded','false');
-    panel=null;anchor=null;pinned=false;
+    panel=null;anchor=null;
     if(returnToEarth)document.dispatchEvent(new CustomEvent('portfolio-card',{detail:'earth'}));
     if(restore){restoring=true;previous.focus({preventScroll:true});restoring=false;}
   }
-  function open(trigger,pin=false){
+  function open(trigger){
     clearTimeout(closeTimer);
-    if(anchor===trigger){pinned||=pin;return;}
+    if(anchor===trigger)return;
     close(false,false);anchor=trigger;panel=document.getElementById(trigger.dataset.card);
-    pinned=pin;panel.hidden=false;anchor.setAttribute('aria-expanded','true');position();
+    panel.hidden=false;anchor.setAttribute('aria-expanded','true');position();
     document.dispatchEvent(new CustomEvent('portfolio-card',{detail:trigger.dataset.card}));
   }
   function scheduleClose(){
     clearTimeout(closeTimer);
     closeTimer=setTimeout(()=>{
-      if(!pinned && !panel?.matches(':hover,:focus-within') && !anchor?.matches(':hover,:focus-visible'))close();
+      if(!panel?.matches(':hover,:focus-within') && !anchor?.matches(':hover,:focus-visible'))close();
     },220);
   }
   triggers.forEach(trigger=>{
-    trigger.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse'&&!pinned)open(trigger);});
+    trigger.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')open(trigger);});
     trigger.addEventListener('pointerleave',scheduleClose);
     trigger.addEventListener('focus',()=>{if(!restoring&&trigger.matches(':focus-visible'))open(trigger);});
-    trigger.addEventListener('click',e=>{
-      if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
-      e.preventDefault();
-      if(anchor===trigger&&pinned)close();else open(trigger,true);
-    });
+    // The native anchor handles clicks, touch, Enter and modifier keys.
     trigger.addEventListener('keydown',e=>{
       if(e.key==='Tab'&&!e.shiftKey&&anchor===trigger&&panel){
         e.preventDefault();panel.querySelector('a').focus();

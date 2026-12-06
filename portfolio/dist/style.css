@@ -91,7 +91,7 @@ h1{font-weight:400;margin:0}
   .intro:has(.word[aria-expanded=true]) .word[aria-expanded=false]{color:color-mix(in srgb,var(--link) 62%,var(--bg))}
 }
 
-#sky{position:absolute;z-index:-1;inset:0 auto auto 0;width:min(54vw,690px);height:clamp(190px,35vh,330px);pointer-events:none}
+#sky{position:absolute;z-index:-1;inset:0 auto auto 0;width:100%;height:clamp(190px,46vh,510px);pointer-events:none}
 .wordmark:focus-visible img,.wordmark:hover img{filter:drop-shadow(0 0 5px #eac783)}
 .art figcaption{min-height:1.2em}
 #about{width:max-content;max-width:calc(100vw - 2rem);padding:.55rem .7rem}
@@ -99,18 +99,18 @@ h1{font-weight:400;margin:0}
 .name-card a{font:400 .83rem var(--mono);text-decoration:none}
 .name-card button{font:1.15rem var(--mono);color:var(--muted);padding:.25rem}
 .visits{position:relative;z-index:3;font:400 .75rem/1.5 var(--mono);color:var(--muted)}
-.visits summary{cursor:pointer;list-style:none;padding:.65rem 0;display:flex;align-items:center;gap:.5rem}
-.visits summary::-webkit-details-marker{display:none}
+.visits>summary{cursor:pointer;list-style:none;padding:.65rem 0;display:flex;align-items:center;gap:.5rem}
+.visits>summary::-webkit-details-marker{display:none}
 .live-dot{width:.36rem;height:.36rem;border-radius:50%;background:var(--faint)}
 .visits[data-live=true] .live-dot{background:var(--accent);box-shadow:0 0 5px var(--keyline)}
-.visits section{background:var(--panel);color:var(--body);border:1px solid var(--line);border-radius:.5rem;box-shadow:0 12px 40px var(--cast);padding:.85rem;font:400 .78rem/1.5 var(--mono);position:absolute;bottom:calc(100% + .4rem);left:0;width:min(18rem,calc(100vw - 2.5rem))}
+.visits section{background:var(--panel);color:var(--body);border:1px solid var(--line);border-radius:.5rem;box-shadow:0 12px 40px var(--cast);padding:.85rem;font:400 .78rem/1.5 var(--mono);margin-block:.3rem .8rem;width:min(16.5rem,calc(100vw - 2.5rem))}
 .visits h2{font:400 .74rem var(--mono);text-transform:uppercase;letter-spacing:.1em;margin:0 0 .6rem}
 .visits ul{list-style:none;padding:0;margin:0}
 .visits li{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;padding:.24rem 0}
 .visits time,.visits small{color:var(--faint)}
 .visits small{display:block;border-top:1px solid var(--line);margin-top:.65rem;padding-top:.65rem;font-size:.68rem}
 .visits p{margin:.4rem 0}
-@media(max-width:760px){#sky{width:min(95vw,470px);height:160px}.signature{display:none}.stage{gap:1rem}}
+@media(max-width:760px){#sky{height:clamp(130px,25svh,210px)}.signature{display:none}.stage{gap:1rem}}
 @media(max-width:360px){.bio{font-size:2.0625rem}}
 
 
@@ -139,14 +139,34 @@ h1{font-weight:400;margin:0}
 }
 @keyframes intro-phrase { from { opacity: .05 } to { opacity: 1 } }
 
-.visits section { width:min(20.5rem,calc(100vw - 2.5rem)); max-height:65vh; max-height:65svh; overflow:auto; overscroll-behavior:contain }
+.visits section { max-height:65vh; max-height:65svh; overflow:auto; overscroll-behavior:contain }
 .visits h2 { color:var(--muted) }
 #my-place { color:var(--ink); font-size:.86rem }
 .place-actions { display:flex; flex-wrap:wrap; gap:0 1rem }
-.visits .recent-heading { margin-top:.85rem; padding-top:.8rem; border-top:1px solid var(--line) }
+
 #visit-note, #no-visits { color:var(--muted) }
 #city-form:not([hidden]) { display:grid; grid-template-columns: minmax(0,1fr) 5.8rem; gap:.35rem .65rem; align-items:end; margin:.5rem 0 }
 #city-form label { color:var(--muted); font-size:.7rem }
 #city-form input { display:block; width:100%; margin:.2rem 0; padding:.45rem; font:inherit; font-size:.84rem; background:var(--bg); color:var(--ink); border:1px solid var(--keyline); border-radius:.25rem }
 #city-country { text-transform:uppercase }
 #city-form button { justify-self:start }
+
+.visits-head {display:flex;align-items:center;justify-content:space-between;gap:1rem}
+.visits-head h2 {margin:0}
+.visits .visits-head button {font:1.05rem/1 var(--mono);padding:.2rem .3rem;text-decoration:none}
+.visits ul {margin:.45rem 0}
+.visits time {white-space:nowrap}
+.visits .location-options {margin-top:.65rem;padding-top:.45rem;border-top:1px solid var(--line)}
+.location-options>summary {cursor:pointer;color:var(--link)}
+#visit-latest {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--faint);max-width:16rem}
+.visits>summary {max-width:min(80vw,24rem)}
+.visits li span {overflow-wrap:anywhere}
+@media(max-width:58rem){#visit-latest{max-width:11rem}}
+/* The popover fits completely to the left of the centered 69.375rem stage. */
+@media(min-width:116rem){
+  .visits section {position:absolute;bottom:100%;left:0;margin:0 0 .3rem}
+}
+@media(max-width:115.999rem){
+  .foot:has(.visits[open]) {align-items:flex-start;padding-block:.65rem}
+  .foot:has(.visits[open]) .signature,.foot:has(.visits[open]) nav {padding-block:.65rem}
+}
