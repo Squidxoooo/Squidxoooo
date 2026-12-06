@@ -69,7 +69,7 @@ async function presence(request,env,cities){
       WHERE excluded.last_seen >= visits.last_seen`).bind(input.session,mine.place,mine.source,now,now));
   }
   batch.push(query('SELECT COUNT(*) AS active FROM visits WHERE last_seen >= ?').bind(now-ACTIVE_SECONDS));
-  batch.push(query('SELECT place, source, arrived, last_seen, session = ? AS is_mine FROM visits WHERE last_seen >= ? AND place IS NOT NULL ORDER BY last_seen DESC, arrived DESC LIMIT 6').bind(session,now-KEEP_SECONDS));
+  batch.push(query('SELECT place, source, arrived, last_seen, session = ? AS is_mine FROM visits WHERE last_seen >= ? AND arrived >= ? AND place IS NOT NULL ORDER BY arrived DESC, last_seen DESC, place LIMIT 6').bind(session,now-KEEP_SECONDS,now-KEEP_SECONDS));
   const result=await env.DB.batch(batch);
   return json({active:result.at(-2).results[0].active,recent:result.at(-1).results,mine:mine?.source??null,ownPlace:mine?.place??null,now});
 }

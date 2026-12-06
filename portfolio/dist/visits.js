@@ -95,18 +95,14 @@
     displayOwnPlace();
     const newest = data.recent[0];
     latest.hidden = !newest;
-    latest.textContent = newest ? '· last from ' + newest.place + ', ' + age(data.now - newest.last_seen) : '';
+    latest.textContent = newest ? '· last from ' + newest.place + ', ' + age(data.now - newest.arrived) : '';
     list.replaceChildren();
-    const recent = data.recent.slice(0,5);
-    if (data.mine === 'unknown') {
-      recent.unshift({place:'Location unlisted', is_mine:true, last_seen:data.now});
-    }
-    for (const item of recent.slice(0,5)) {
+    for (const item of data.recent.slice(0,3)) {
       const row = document.createElement('li'), name = document.createElement('span'), time = document.createElement('time');
       const area = item.source === 'region' || item.source === 'country' ? ' · ' + item.source : '';
       name.textContent = (item.source === 'nearby' ? 'Near ' : '') + item.place + area + (item.is_mine ? ' · you' : '');
-      time.dateTime = new Date(item.last_seen * 1000).toISOString();
-      time.textContent = age(data.now - item.last_seen);
+      time.dateTime = new Date(item.arrived * 1000).toISOString();
+      time.textContent = age(data.now - item.arrived);
       row.append(name, time); list.append(row);
     }
     empty.hidden = list.children.length > 0;
