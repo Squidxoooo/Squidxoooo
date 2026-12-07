@@ -25,9 +25,10 @@
     ctx.setTransform(scale,0,0,scale,0,0);draw();
   }
   function moving(){return document.documentElement.dataset.motion==='on'&&!document.hidden;}
-  function glow(x,y,r){
+  function glow(x,y,r,day){
     const g=ctx.createRadialGradient(x,y,0,x,y,5*r);
-    g.addColorStop(0,'rgba(223,192,141,.30)');g.addColorStop(1,'rgba(223,192,141,0)');
+    const tone=day?'128,90,62':'223,192,141';
+    g.addColorStop(0,'rgba('+tone+',.30)');g.addColorStop(1,'rgba('+tone+',0)');
     ctx.fillStyle=g;ctx.fillRect(x-5*r,y-5*r,10*r,10*r);
   }
   function launchMeteor(){
@@ -50,7 +51,7 @@
     const x=startX+travelX*progress,y=startY+travelY*progress;
     // Fade both ends of the flight. A few discrete grains follow the fine tail.
     const trail=Math.min(progress,.20);
-    const ink=day?'91,111,87':'212,224,196';
+    const ink=day?'86,99,84':'212,224,196';
     const tail=ctx.createLinearGradient(x-travelX*trail,y-travelY*trail,x+.01,y+.01);
     tail.addColorStop(0,'rgba('+ink+',0)');
     tail.addColorStop(1,'rgba('+ink+',.63)');
@@ -58,7 +59,7 @@
     ctx.globalAlpha=meteor.brightness*Math.sin(progress*Math.PI)**.85;
     ctx.strokeStyle=tail;ctx.lineWidth=.9;
     ctx.beginPath();ctx.moveTo(x-travelX*trail,y-travelY*trail);ctx.lineTo(x,y);ctx.stroke();
-    ctx.fillStyle=day?'#78623c':'#ecd5a6';
+    ctx.fillStyle=day?'#775638':'#ecd5a6';
     ctx.fillRect(x-.9,y-.6,2,1.5);
     for(let grain=1;grain<=3;grain++){
       const lag=trail+grain*.027;
@@ -71,7 +72,7 @@
   function draw(){
     ctx.clearRect(0,0,width,height);
     const day=document.documentElement.dataset.theme==='day';
-    const accent=day?'#507660':'#c2ddc9',gold=day?'#9b723c':'#f0d19d';
+    const accent=day?'#596b55':'#c2ddc9',gold=day?'#845f46':'#f0d19d';
     for(const s of stars){
       const homeX=s.x*clusterWidth,homeY=s.y*clusterHeight;
       const dx=mouse?homeX-mouse.x:0,dy=mouse?homeY-mouse.y:0;
@@ -85,7 +86,7 @@
       const beat=arriving&&moving()?Math.max(0,1-Math.abs(time-.20-s.x*.80)/.30):0;
       ctx.globalAlpha=Math.min(1,pulse+near*.6+beat*.32);
       const size=s.size*(1+near*.65+beat*.48);
-      if(s.size>=2)glow(x,y,size);
+      if(s.size>=2)glow(x,y,size,day);
       ctx.fillStyle=s.size>=2?gold:accent;
       ctx.fillRect(x-size/2,y-size/2,size,size);
       if(s.size>=2){ctx.fillRect(x-size*1.55,y-.45,size*3.1,.9);ctx.fillRect(x-.45,y-size*1.55,.9,size*3.1);}

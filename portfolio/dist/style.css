@@ -8,15 +8,26 @@
   --serif:Instrument,Georgia,serif;--mono:Plex,'Courier New',monospace;
 }
 :root[data-theme=day]{
-  color-scheme:light;--bg:#f1f0e9;--ink:#222f2a;--body:#33483f;--muted:#53645c;--faint:#58685f;
-  --accent:#315e4e;--link:#396957;--keyline:rgba(58,102,79,.56);--line:rgba(63,92,74,.18);
-  --panel:#f8f8ef;--cast:rgba(49,65,54,.12);--glow:rgba(145,173,155,.1);
+  color-scheme:light;--bg:#d8d2c4;--ink:#212620;--body:#2c3029;--muted:#485044;--faint:#505649;
+  --accent:#345640;--link:#325741;--keyline:rgba(53,85,61,.63);--line:rgba(65,75,58,.24);
+  --panel:#dfd9cc;--cast:rgba(53,47,36,.15);--glow:rgba(101,112,91,.08);
 }
 *{box-sizing:border-box}
 html{min-height:100%;background:var(--bg)}
 body{margin:0;min-height:100vh;min-height:100svh;display:flex;flex-direction:column;position:relative;isolation:isolate;color:var(--ink);background:radial-gradient(ellipse at 77% 46%,var(--glow),transparent 42%),var(--bg);font-family:var(--serif)}
 body::before{content:"";position:absolute;z-index:-1;inset:0;pointer-events:none;background:url('./assets/starfield.png') center top / 100% auto repeat-y}
-[data-theme=day] body::before{filter:brightness(.42) saturate(.8);opacity:.7}
+@media screen {
+  [data-theme=day] body{
+    background-image:radial-gradient(ellipse at 65% 44%,rgba(244,232,205,.20),transparent 56%),
+      linear-gradient(116deg,rgba(94,83,66,.065),transparent 43%,var(--glow));
+  }
+}
+[data-theme=day] body::before{filter:grayscale(1) brightness(.48);opacity:.34}
+[data-theme=day] ::selection{background:var(--accent);color:#f0ede4}
+[data-theme=day] .wordmark img{filter:brightness(.73) saturate(.82)}
+[data-theme=day] .wordmark:is(:hover,:focus-visible) img{filter:brightness(.73) saturate(.82) drop-shadow(0 0 4px #977144)}
+[data-theme=day] .earth-still{filter:invert(1) grayscale(.85) sepia(.17) brightness(.72)}
+[data-theme=day] input::placeholder{color:var(--muted);opacity:1}
 a{color:inherit}
 button{color:inherit;font:inherit;background:transparent;border:0;cursor:pointer}
 button,a{-webkit-tap-highlight-color:transparent}
@@ -42,6 +53,7 @@ h1{font-weight:400;margin:0}
 .word{padding:0;margin:0;display:inline;font-family:inherit;font-style:italic;font-weight:400;line-height:inherit;letter-spacing:inherit;color:var(--link);text-decoration:underline;text-decoration-color:var(--keyline);text-decoration-thickness:1px;text-underline-offset:.115em;white-space:nowrap}
 .word.name{color:var(--accent);text-decoration:none}
 .word:hover,.word[aria-expanded=true]{color:var(--ink);text-decoration-color:var(--accent);text-shadow:0 0 18px var(--keyline)}
+[data-theme=day] .word:is(:hover,[aria-expanded=true]){text-shadow:none}
 .bio{font:400 clamp(2.5rem,3.6vw,3.25rem)/1.2 var(--serif);letter-spacing:-.012em;text-wrap:pretty;color:var(--body);margin:0}
 .art{margin:0;position:relative;min-width:0;width:100%;align-self:center}
 .art-frame{aspect-ratio:580/460;position:relative;touch-action:pan-y;cursor:grab}
@@ -118,6 +130,10 @@ h1{font-weight:400;margin:0}
 .visits section button[hidden]{display:none}
 
 @media(hover:hover){
+  [data-theme=day] .intro:has(.word[aria-expanded=true]) .bio{color:var(--body)}
+  [data-theme=day] .intro:has(.word[aria-expanded=true]) .word[aria-expanded=false]{color:var(--link)}
+  [data-theme=day] .intro:has(.word[aria-expanded=true]) :is(.phrase,.word[aria-expanded=false]){opacity:.9;filter:blur(.65px)}
+  [data-theme=day] .intro:has(.word[aria-expanded=true]) .field{opacity:.95}
   .intro:has(.word[aria-expanded=true]) .phrase,.intro:has(.word[aria-expanded=true]) .word[aria-expanded=false]{filter:blur(1.2px);opacity:.74}
   .intro:has(.word[aria-expanded=true]) .field{opacity:.55}
   [data-motion=on] .intro :is(.phrase,.field,.word){transition:filter .22s,opacity .22s,color .18s,text-shadow .18s}

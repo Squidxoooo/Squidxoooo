@@ -51,7 +51,8 @@
     theme.setAttribute('aria-pressed',day);
     motion.querySelector('span').textContent='motion '+root.dataset.motion;
     motion.setAttribute('aria-pressed',root.dataset.motion==='on');
-    document.querySelector('meta[name="theme-color"]').content=day?'#f1f0e9':'#0b100f';
+    const pageColor=getComputedStyle(root).getPropertyValue('--bg').trim();
+    if(pageColor)document.querySelector('meta[name="theme-color"]').content=pageColor;
     document.dispatchEvent(new CustomEvent('portfolio-settings'));
   }
   theme.onclick=()=>{root.dataset.theme=root.dataset.theme==='night'?'day':'night';store('theme',root.dataset.theme);settings();};

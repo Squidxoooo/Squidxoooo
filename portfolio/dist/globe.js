@@ -41,9 +41,9 @@
     coast:'#e5ddb5',ring:'#a8cbb2',pale:'#a5bcae',gold:'#e6bc82',star:'#e3ead9',mid:'#78978c'
   };
   const day = {
-    sea:['#a8bcb2','#91a99e','#829b8e','#708f80','#5f8270','#567562','#4b6858'],
-    land:['#829783','#738974','#627c67','#536e5a','#49654e','#3e5947','#354f3f'],
-    coast:'#395f4d',ring:'#64866e',pale:'#6e8b7b',gold:'#946b37',star:'#596d55',mid:'#8aa491'
+    sea:['#a1a793','#959e8d','#899685','#7a8b7b','#70836f','#667b68','#5a705f'],
+    land:['#586b52','#4a6048','#40583f','#354e38','#2d4733','#233e2d','#1c3527'],
+    coast:'#3c523d',ring:'#65765d',pale:'#66785e',gold:'#805b3e',star:'#55674d',mid:'#778670'
   };
   function hash(x,y) {
     const n = Math.sin(x*93.7 + y*57.3)*43758.5453;
@@ -99,9 +99,12 @@
     atlas=document.createElement('canvas');
     atlas.width=sw*glyphs.length; atlas.height=sh*colors.length;
     const a=atlas.getContext('2d');
-    a.font='600 9px monospace';a.textAlign='center';a.textBaseline='middle';
+    a.textAlign='center';a.textBaseline='middle';
     glyphIds=Object.fromEntries(glyphs.map((v,i)=>[v,i]));
     colors.forEach((color,row)=>{
+      // The day map uses a heavier land glyph so the coastlines read at phone sizes.
+      const isLand=row>=palette.sea.length && row<palette.sea.length+palette.land.length;
+      a.font=palette===day && isLand?'bold 11px monospace':'600 9px monospace';
       a.fillStyle=color;
       glyphs.forEach((g,col)=>a.fillText(g,col*sw+sw/2,row*sh+sh/2));
     });
@@ -117,7 +120,13 @@
     const front=arrival*1.52;
     if(withOrbit)orbit(false);
     // The far arc disappears behind the unlit side of the sphere.
-    context.fillStyle=document.documentElement.dataset.theme==='day'?'#e4eae0':'#111b1b';
+    if(palette===day){
+      const surface=context.createRadialGradient(cx-67,cy-75,14,cx-35,cy-39,radius+61);
+      surface.addColorStop(0,'#d3d0c1');
+      surface.addColorStop(.6,'#c9cbbb');
+      surface.addColorStop(1,'#bcc1b0');
+      context.fillStyle=surface;
+    }else context.fillStyle='#111b1b';
     context.globalAlpha=forming?smooth(arrival):1;
     context.beginPath();context.arc(cx,cy,radius,0,tau);context.fill();
     context.globalAlpha=1;
@@ -238,10 +247,12 @@
     const rise=33*(1-smooth(clamp(elapsed()/1.9)));
     context.save();context.translate(126,52+rise);context.scale(.54,.54);earth(false);context.restore();
     const horizon=x=>245+(x-288)**2*.00076;
-    context.fillStyle=document.documentElement.dataset.theme==='day'?'#f1f0e9':'#0b100f';
+    context.save();
+    if(palette===day)context.globalCompositeOperation='destination-out';
+    context.fillStyle='#0b100f';
     context.beginPath();context.moveTo(55,431);
     for(let x=55;x<=525;x+=3)context.lineTo(x,horizon(x));
-    context.lineTo(525,431);context.fill();
+    context.lineTo(525,431);context.fill();context.restore();
     for(let line=0;line<18;line++)for(let x=56;x<525;x+=3.35){
       const n=hash(x,line),fade=Math.sin(Math.PI*(x-55)/471);
       if(n>fade*(1-line/19))continue;
@@ -300,7 +311,8 @@
   function isInk(p,k,day){
     if(p[k+3]<25)return false;
     const light=(p[k]+p[k+1]+p[k+2])/3;
-    return day?light<199:light>36;
+    // Sample the printed marks, excluding the day sphere’s shaded surface.
+    return day?light<176:light>36;
   }
   function sampleScene(source){
     sampleContext.clearRect(0,0,W/2,H/2);
